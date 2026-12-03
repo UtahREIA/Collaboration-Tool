@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Next.js
+.next/
+out/
+build/
+dist/
+
+# Environment & secrets (NEVER commit — keys live in Vercel env + LastPass)
+.env
+.env.*
+!.env.example
+
+# Supabase local
+supabase/.temp/
+supabase/.branches/
+
+# Test output
+coverage/
+playwright-report/
+test-results/
+.playwright/
+
+# SDD / worktree scratch
+.superpowers/
+.worktrees/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
+
+# The replica-skill plugin bundle (kept on disk, not part of this app)
+replica-skill.plugin
