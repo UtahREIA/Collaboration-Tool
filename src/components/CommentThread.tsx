@@ -1,10 +1,24 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { addComment } from "@/app/(app)/my-tasks/actions";
 
 export type CommentView = { id: string; author_name: string; body: string; created_at: string };
+
+// Server and first client render emit the ISO string; the viewer's local time is swapped in after mount,
+// so SSR and hydration agree regardless of timezone.
+function LocalTime({ iso }: { iso: string }) {
+  const [text, setText] = useState(iso);
+  useEffect(() => {
+    setText(new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }));
+  }, [iso]);
+  return (
+    <time dateTime={iso} className="font-normal text-slate-500">
+      {text}
+    </time>
+  );
+}
 
 export default function CommentThread({ taskId, comments }: { taskId: string; comments: CommentView[] }) {
   const router = useRouter();
@@ -41,9 +55,7 @@ export default function CommentThread({ taskId, comments }: { taskId: string; co
             <li key={c.id} className="text-sm">
               <p className="font-medium">
                 {c.author_name}{" "}
-                <time dateTime={c.created_at} className="font-normal text-slate-500">
-                  {new Date(c.created_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}
-                </time>
+                <LocalTime iso={c.created_at} />
               </p>
               <p className="whitespace-pre-wrap">{c.body}</p>
             </li>
