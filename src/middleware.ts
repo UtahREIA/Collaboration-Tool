@@ -39,6 +39,7 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
+// Must stay an inline literal (Next statically analyzes it). `\\.` = literal dot before the extension.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
 };

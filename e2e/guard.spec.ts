@@ -24,3 +24,8 @@ test("after login /my-tasks is reachable inside the app shell, and sign-out re-p
   await page.goto("/my-tasks");
   await expect(page).toHaveURL(/\/login/);
 });
+
+test("logged-out visit to a path ending in an image extension letters (no dot) is still guarded", async ({ page }) => {
+  await page.goto("/projects/foopng");
+  await expect(page).toHaveURL(/\/login/);
+});

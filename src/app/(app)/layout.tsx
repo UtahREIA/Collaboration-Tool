@@ -9,7 +9,12 @@ async function signOut() {
   redirect("/login");
 }
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  // Defense in depth: never render app pages without a validated session, even if middleware is bypassed.
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
   return (
     <div className="min-h-screen">
       <header className="flex items-center justify-between border-b px-6 py-3">
