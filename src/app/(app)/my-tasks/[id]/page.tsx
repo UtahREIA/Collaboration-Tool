@@ -13,6 +13,6 @@ export default async function EditTaskPage({ params }: { params: Promise<{ id: s
   const { data, error } = await supabase.from("tasks").select("*").eq("id", id).maybeSingle();
   if (error) throw error;
   if (!data) notFound();
-  const { people, projects } = await loadPickers(supabase);
+  const { people, projects } = await loadPickers(supabase, data as Task);
   return <TaskDialog task={data as Task} people={people} projects={projects} defaultAssigneeId={profile.id} />;
 }

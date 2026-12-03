@@ -7,6 +7,7 @@ const env = loadEnv("test", process.cwd(), "");
 const dbUrl = process.env.TEST_DATABASE_URL ?? env.TEST_DATABASE_URL;
 
 test("create, re-prioritise, complete and archive a task through the UI", async ({ page }) => {
+  test.setTimeout(90_000); // long multi-step flow plus dev-server cold compiles
   if (!dbUrl) throw new Error("TEST_DATABASE_URL missing (set in .env.local)");
   const stamp = Date.now();
   const email = `e2e-crud-${stamp}@utahreia.org`;
@@ -58,9 +59,18 @@ test("create, re-prioritise, complete and archive a task through the UI", async 
     expect(done.status).toBe("done");
     expect(done.completed_at).not.toBeNull();
 
-    // Archive: row kept (deactivate, not delete) but hidden.
-    // Done tasks are off the active list, so reach this one by URL.
+    // Moving out of done clears completed_at (edit page reached by URL: done tasks are off the list).
     await page.goto(`/my-tasks/${row.id}`);
+    await page.getByLabel("Status").selectOption("in_progress");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page).toHaveURL(/\/my-tasks$/, { timeout: 20_000 });
+    const reopened = (await db.query("select status, completed_at from tasks where id=$1", [row.id])).rows[0];
+    expect(reopened.status).toBe("in_progress");
+    expect(reopened.completed_at).toBeNull();
+
+    // Archive: row kept (deactivate, not delete) but hidden.
+    await page.goto("/my-tasks");
+    await page.getByRole("link", { name: title }).click();
     await page.getByRole("button", { name: "Archive" }).click();
     await expect(page).toHaveURL(/\/my-tasks$/, { timeout: 20_000 });
     await expect(page.getByText(title)).toHaveCount(0);

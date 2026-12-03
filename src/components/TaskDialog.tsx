@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { archiveTask, createTask, setStatus, updateTask } from "@/app/(app)/my-tasks/actions";
+import type { ActionResult } from "@/app/(app)/my-tasks/actions";
 import type { Priority, Status, Task } from "@/lib/types";
 
 export type PersonOption = { id: string; full_name: string | null; email: string };
@@ -22,14 +23,18 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId }
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  function run(fn: () => Promise<void>) {
+  function run(fn: () => Promise<ActionResult>) {
     setError(null);
     start(async () => {
       try {
-        await fn();
+        const result = await fn();
+        if ("error" in result) {
+          setError(result.error);
+          return;
+        }
         router.push("/my-tasks");
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Something went wrong");
+      } catch {
+        setError("Something went wrong. Please try again.");
       }
     });
   }
@@ -37,24 +42,21 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId }
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    const title = String(f.get("title")).trim();
+    if (!title) {
+      setError("Title is required.");
+      return;
+    }
     const input = {
-      title: String(f.get("title")),
+      title,
       description: String(f.get("description") ?? ""),
       assignee_id: String(f.get("assignee_id")) || null,
       project_id: String(f.get("project_id")) || null,
       priority: f.get("priority") as Priority,
+      status: f.get("status") as Status,
       due_date: String(f.get("due_date")) || null,
     };
-    const status = f.get("status") as Status;
-    run(async () => {
-      if (!task) {
-        const created = await createTask(input);
-        if (status !== "todo") await setStatus(created.id, status);
-        return;
-      }
-      await updateTask(task.id, input);
-      if (status !== task.status) await setStatus(task.id, status);
-    });
+    run(() => (task ? updateTask(task.id, input) : createTask(input)));
   }
 
   return (
