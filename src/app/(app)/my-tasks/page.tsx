@@ -14,7 +14,8 @@ export default async function MyTasksPage() {
     .from("tasks")
     .select("*")
     .eq("assignee_id", profile.id)
-    .eq("archived", false);
+    .eq("archived", false)
+    .neq("status", "done");
   if (error) throw error;
 
   const groups = groupByPriority((data ?? []) as Task[]);
