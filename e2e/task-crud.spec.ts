@@ -22,7 +22,9 @@ test("create, re-prioritise, complete and archive a task through the UI", async 
     const me = (await db.query("select id from profiles where email=$1", [email])).rows[0].id;
 
     // Create, assigned to self, high priority.
-    await page.goto("/my-tasks/new");
+    await page.goto("/my-tasks");
+    await page.getByRole("link", { name: "New task" }).click();
+    await expect(page).toHaveURL(/\/my-tasks\/new/, { timeout: 20_000 });
     await page.getByLabel("Title").fill(title);
     await page.getByLabel("Assignee").selectOption(me);
     await page.getByLabel("Priority").selectOption("high");
@@ -36,7 +38,9 @@ test("create, re-prioritise, complete and archive a task through the UI", async 
     expect(row.created_by).toBe(me);
 
     // Edit priority High -> Low.
-    await page.goto(`/my-tasks/${row.id}`);
+    await page.goto("/my-tasks");
+    await page.getByRole("link", { name: title }).click();
+    await expect(page).toHaveURL(new RegExp(`/my-tasks/${row.id}`), { timeout: 20_000 });
     await page.getByLabel("Priority").selectOption("low");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page).toHaveURL(/\/my-tasks$/, { timeout: 20_000 });
@@ -44,7 +48,9 @@ test("create, re-prioritise, complete and archive a task through the UI", async 
     await expect(high.getByText(title)).toHaveCount(0);
 
     // Mark done: leaves the active list, completed_at set.
-    await page.goto(`/my-tasks/${row.id}`);
+    await page.goto("/my-tasks");
+    await page.getByRole("link", { name: title }).click();
+    await expect(page).toHaveURL(new RegExp(`/my-tasks/${row.id}`), { timeout: 20_000 });
     await page.getByRole("button", { name: "Mark done" }).click();
     await expect(page).toHaveURL(/\/my-tasks$/, { timeout: 20_000 });
     await expect(page.getByText(title)).toHaveCount(0);
@@ -53,6 +59,7 @@ test("create, re-prioritise, complete and archive a task through the UI", async 
     expect(done.completed_at).not.toBeNull();
 
     // Archive: row kept (deactivate, not delete) but hidden.
+    // Done tasks are off the active list, so reach this one by URL.
     await page.goto(`/my-tasks/${row.id}`);
     await page.getByRole("button", { name: "Archive" }).click();
     await expect(page).toHaveURL(/\/my-tasks$/, { timeout: 20_000 });

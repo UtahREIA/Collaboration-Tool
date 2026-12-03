@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { currentProfile } from "@/lib/auth";
 import { groupByPriority } from "@/lib/priority";
@@ -22,7 +23,10 @@ export default async function MyTasksPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-semibold">My Tasks</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">My Tasks</h1>
+        <Link href="/my-tasks/new" className="rounded bg-slate-900 px-3 py-1 text-sm text-white">New task</Link>
+      </div>
       {groups.length === 0 ? (
         <p className="mt-4 text-slate-600">No tasks assigned to you.</p>
       ) : (
