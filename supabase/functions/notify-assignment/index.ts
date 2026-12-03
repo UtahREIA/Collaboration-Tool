@@ -24,8 +24,10 @@ interface Payload {
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-async function setStatus(cfg: Config, logId: string, status: "sent" | "failed", error?: string) {
-  await cfg.fetch(`${cfg.supabaseUrl}/rest/v1/notification_log?id=eq.${encodeURIComponent(logId)}`, {
+// Returns true if the row was updated. Never throws: a status-write problem must not change the outcome.
+async function setStatus(cfg: Config, logId: string, status: "sent" | "failed", error?: string): Promise<boolean> {
+  try {
+    const r = await cfg.fetch(`${cfg.supabaseUrl}/rest/v1/notification_log?id=eq.${encodeURIComponent(logId)}`, {
     method: "PATCH",
     headers: {
       apikey: cfg.serviceRoleKey,
@@ -33,7 +35,11 @@ async function setStatus(cfg: Config, logId: string, status: "sent" | "failed", 
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ status, error: error ?? null }),
-  });
+    });
+    return r.ok;
+  } catch {
+    return false;
+  }
 }
 
 export async function handle(req: Request, cfg: Config): Promise<Response> {
@@ -48,7 +54,7 @@ export async function handle(req: Request, cfg: Config): Promise<Response> {
   }
   if (!p.log_id || !p.email || !p.title) return new Response("missing fields", { status: 400 });
 
-  const link = `${cfg.appUrl.replace(/\/$/, "")}/tasks/${p.task_id}`;
+  const link = `${cfg.appUrl.replace(/\/$/, "")}/my-tasks`;
   const due = p.due_date ?? "no due date";
   const subject = `New task assigned: ${p.title}`;
   const text = `You were assigned "${p.title}".\nPriority: ${p.priority}\nDue: ${due}\nOpen it: ${link}`;
@@ -57,23 +63,26 @@ export async function handle(req: Request, cfg: Config): Promise<Response> {
     `<p>Priority: ${esc(p.priority)}<br>Due: ${esc(due)}</p>` +
     `<p><a href="${esc(link)}">${esc(link)}</a></p>`;
 
+  // 1. Send. Only a failure HERE may mark the row 'failed'.
+  let sendError: string | null = null;
   try {
     const r = await cfg.fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${cfg.resendApiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({ from: cfg.from, to: [p.email], subject, html, text }),
     });
-    if (!r.ok) {
-      const detail = (await r.text()).slice(0, 500);
-      await setStatus(cfg, p.log_id, "failed", `resend ${r.status}: ${detail}`);
-      return new Response("send failed", { status: 502 });
-    }
-    await setStatus(cfg, p.log_id, "sent");
-    return new Response("ok", { status: 200 });
+    if (!r.ok) sendError = `resend ${r.status}: ${(await r.text()).slice(0, 500)}`;
   } catch (e) {
-    await setStatus(cfg, p.log_id, "failed", `send error: ${e instanceof Error ? e.message : String(e)}`);
+    sendError = `send error: ${e instanceof Error ? e.message : String(e)}`;
+  }
+  if (sendError) {
+    await setStatus(cfg, p.log_id, "failed", sendError);
     return new Response("send failed", { status: 502 });
   }
+
+  // 2. Email is out. Record it; if the write fails we do NOT downgrade to 'failed' (a retry would duplicate).
+  const recorded = await setStatus(cfg, p.log_id, "sent");
+  return new Response(recorded ? "ok" : "sent, status not recorded", { status: recorded ? 200 : 500 });
 }
 
 // Runtime entrypoint (Deno only; skipped under Vitest/Node).

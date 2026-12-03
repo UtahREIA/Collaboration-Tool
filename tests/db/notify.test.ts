@@ -58,15 +58,49 @@ describe("assignment notification trigger", () => {
     expect(await logs(t)).toHaveLength(2);
   });
 
-  it("assignment succeeds even when the function is unreachable (bad url): task and log persist", async () => {
+  it("with app.notify_url set, an assignment enqueues exactly one pg_net request (proves http_post is called)", async () => {
+    // pg_net queues the request inside the txn and only sends after COMMIT, so the queue row is
+    // visible here without committing (and without racing the pg_net worker).
     await db.query("select set_config('app.notify_url','http://127.0.0.1:1/nope',true)");
     await db.query("select set_config('app.notify_secret','x',true)");
+    const before = (await db.query("select count(*)::int n from net.http_request_queue")).rows[0].n;
     const t = await db.query("insert into tasks (title, assignee_id) values ('T4',$1) returning id", [a]);
-    expect((await db.query("select 1 from tasks where id=$1", [t.rows[0].id])).rowCount).toBe(1);
-    expect((await logs(t.rows[0].id))).toHaveLength(1);
+    const after = (await db.query("select count(*)::int n from net.http_request_queue")).rows[0].n;
+    expect(after - before).toBe(1);
+    const q = await db.query("select url, convert_from(body,'UTF8')::jsonb body from net.http_request_queue order by id desc limit 1");
+    expect(q.rows[0].url).toBe("http://127.0.0.1:1/nope");
+    expect(q.rows[0].body).toMatchObject({ task_id: t.rows[0].id, email: "n-a@test.local", title: "T4" });
+    expect((await logs(t.rows[0].id))[0].status).toBe("pending");
   });
 
-  it("a failed log row carries an error and is selectable for retry", async () => {
+  it("no app.notify_url: no request enqueued, log stays pending", async () => {
+    await db.query("select set_config('app.notify_url','',true)");
+    const before = (await db.query("select count(*)::int n from net.http_request_queue")).rows[0].n;
+    const t = await db.query("insert into tasks (title, assignee_id) values ('T4b',$1) returning id", [a]);
+    expect((await db.query("select count(*)::int n from net.http_request_queue")).rows[0].n).toBe(before);
+    expect((await logs(t.rows[0].id))[0].status).toBe("pending");
+  });
+
+  it("enqueue failure marks the log 'failed' with an 'enqueue:' error while the task row persists", async () => {
+    await db.query("select set_config('app.notify_url','not a url',true)");
+    const t = await db.query("insert into tasks (title, assignee_id) values ('T4c',$1) returning id", [a]);
+    expect((await db.query("select 1 from tasks where id=$1", [t.rows[0].id])).rowCount).toBe(1);
+    const rows = await logs(t.rows[0].id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].status).toBe("failed");
+    expect(rows[0].error).toMatch(/^enqueue:/);
+  });
+
+  it("assignee with no email: log row is 'failed' with 'no email', task persists", async () => {
+    // profiles.email is NOT NULL, so exercise the defensive branch by relaxing it inside this rolled-back txn.
+    await db.query("alter table profiles alter column email drop not null");
+    const c = (await db.query("insert into profiles (full_name, role) values ('No Mail','member') returning id")).rows[0].id;
+    const t = await db.query("insert into tasks (title, assignee_id) values ('T4d',$1) returning id", [c]);
+    const rows = await logs(t.rows[0].id);
+    expect(rows[0]).toMatchObject({ status: "failed", error: "no email" });
+  });
+
+  it("a failed log row (set directly) keeps its error, is selectable for retry, and the task is untouched", async () => {
     const t = (await db.query("insert into tasks (title, assignee_id) values ('T5',$1) returning id", [a])).rows[0].id;
     await db.query("update notification_log set status='failed', error='resend 500' where task_id=$1", [t]);
     const retry = await db.query("select id, task_id, email, error from notification_log where status in ('pending','failed') and task_id=$1", [t]);

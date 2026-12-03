@@ -15,65 +15,90 @@ const cfg = {
   supabaseUrl: "http://sb.test",
   serviceRoleKey: "svc",
   from: "Tasks <tasks@example.test>",
+  secret: "s3cret",
 };
 const req = (body: unknown, secret = "s3cret") =>
   new Request("http://fn/", { method: "POST", headers: { "x-notify-secret": secret, "content-type": "application/json" }, body: JSON.stringify(body) });
 
-function mockFetch(resendOk: boolean) {
-  return vi.fn(async (u: string | URL | Request, init?: RequestInit) => {
+type Mode = "ok" | "fail" | "throw";
+function mockFetch(resend: Mode, status: Mode = "ok") {
+  return vi.fn(async (u: string | URL | Request) => {
     const s = String(u);
     if (s.includes("api.resend.com")) {
-      return resendOk
+      if (resend === "throw") throw new Error("network down");
+      return resend === "ok"
         ? new Response(JSON.stringify({ id: "em_1" }), { status: 200 })
         : new Response(JSON.stringify({ message: "boom" }), { status: 500 });
     }
-    return new Response("[]", { status: 200 });
+    if (status === "throw") throw new Error("db down");
+    return status === "ok" ? new Response("[]", { status: 200 }) : new Response("nope", { status: 503 });
   });
 }
+const run = (f: ReturnType<typeof mockFetch>, body: unknown = payload) =>
+  handle(req(body), { ...cfg, fetch: f as unknown as typeof fetch });
+const calls = (f: ReturnType<typeof mockFetch>, needle: string) => f.mock.calls.filter((c) => String(c[0]).includes(needle));
+const statusBodies = (f: ReturnType<typeof mockFetch>) =>
+  calls(f, "/rest/v1/notification_log").map((c) => JSON.parse((c[1] as RequestInit).body as string));
 
 describe("notify-assignment handler", () => {
-  it("sends via Resend with title, priority, due date, APP_URL link, then marks sent", async () => {
-    const f = mockFetch(true);
-    const res = await handle(req(payload), { ...cfg, secret: "s3cret", fetch: f as unknown as typeof fetch });
+  it("sends via Resend with title, priority, due date, /my-tasks link, then marks sent", async () => {
+    const f = mockFetch("ok");
+    const res = await run(f);
     expect(res.status).toBe(200);
-    const resend = f.mock.calls.find((c) => String(c[0]).includes("api.resend.com"))!;
-    expect((resend[1]!.headers as Record<string, string>).Authorization).toBe("Bearer test-key");
-    const body = JSON.parse(resend[1]!.body as string);
+    const resend = calls(f, "api.resend.com")[0];
+    expect(((resend[1] as RequestInit).headers as Record<string, string>).Authorization).toBe("Bearer test-key");
+    const body = JSON.parse((resend[1] as RequestInit).body as string);
     expect(body.to).toEqual(["nia@test.local"]);
-    const text = body.subject + body.html + body.text;
-    expect(text).toContain("Ship the thing");
-    expect(text).toContain("high");
-    expect(text).toContain("2026-12-10");
-    expect(body.html).toContain("https://app.example.test/tasks/task-1");
-    const upd = f.mock.calls.find((c) => String(c[0]).includes("/rest/v1/notification_log"))!;
-    expect(String(upd[0])).toContain("id=eq.log-1");
-    expect(upd[1]!.method).toBe("PATCH");
-    expect(JSON.parse(upd[1]!.body as string)).toMatchObject({ status: "sent" });
+    expect(body.subject).toContain("Ship the thing");
+    expect(body.text).toContain("Priority: high");
+    expect(body.html).toContain("Priority: high");
+    expect(body.text).toContain("Due: 2026-12-10");
+    expect(body.html).toContain("https://app.example.test/my-tasks");
+    expect(body.text).toContain("https://app.example.test/my-tasks");
+    expect(body.html).not.toContain("/tasks/");
+    const upd = calls(f, "/rest/v1/notification_log");
+    expect(upd).toHaveLength(1);
+    expect(String(upd[0][0])).toContain("id=eq.log-1");
+    expect((upd[0][1] as RequestInit).method).toBe("PATCH");
+    expect(statusBodies(f)).toEqual([{ status: "sent", error: null }]);
   });
 
-  it("marks failed with error when Resend fails", async () => {
-    const f = mockFetch(false);
-    const res = await handle(req(payload), { ...cfg, secret: "s3cret", fetch: f as unknown as typeof fetch });
+  it("Resend returns 500: row marked failed with error, response 502", async () => {
+    const f = mockFetch("fail");
+    const res = await run(f);
     expect(res.status).toBe(502);
-    const upd = f.mock.calls.find((c) => String(c[0]).includes("/rest/v1/notification_log"))!;
-    const b = JSON.parse(upd[1]!.body as string);
-    expect(b.status).toBe("failed");
-    expect(b.error).toContain("boom");
+    const b = statusBodies(f);
+    expect(b).toHaveLength(1);
+    expect(b[0].status).toBe("failed");
+    expect(b[0].error).toContain("boom");
   });
 
-  it("marks failed when fetch itself throws", async () => {
-    const f = vi.fn(async (u: string | URL | Request) => {
-      if (String(u).includes("api.resend.com")) throw new Error("network down");
-      return new Response("[]", { status: 200 });
-    });
-    await handle(req(payload), { ...cfg, secret: "s3cret", fetch: f as unknown as typeof fetch });
-    const upd = f.mock.calls.find((c) => String(c[0]).includes("/rest/v1/notification_log"))!;
-    expect(JSON.parse(upd[1]!.body as string)).toMatchObject({ status: "failed", error: expect.stringContaining("network down") });
+  it("Resend fetch throws: row marked failed, response 502", async () => {
+    const f = mockFetch("throw");
+    const res = await run(f);
+    expect(res.status).toBe(502);
+    expect(statusBodies(f)[0]).toMatchObject({ status: "failed", error: expect.stringContaining("network down") });
+  });
+
+  it("email sent but status PATCH returns non-2xx: never downgraded to failed, one send only", async () => {
+    const f = mockFetch("ok", "fail");
+    const res = await run(f);
+    expect(res.status).toBe(500); // surfaced, so it is visible
+    expect(calls(f, "api.resend.com")).toHaveLength(1);
+    expect(statusBodies(f).map((b) => b.status)).toEqual(["sent"]);
+  });
+
+  it("email sent but status PATCH throws: never downgraded to failed, one send only", async () => {
+    const f = mockFetch("ok", "throw");
+    const res = await run(f);
+    expect(res.status).toBe(500);
+    expect(calls(f, "api.resend.com")).toHaveLength(1);
+    expect(statusBodies(f).map((b) => b.status)).toEqual(["sent"]); // single attempt, no 'failed' write
   });
 
   it("rejects a wrong secret without sending", async () => {
-    const f = mockFetch(true);
-    const res = await handle(req(payload, "nope"), { ...cfg, secret: "s3cret", fetch: f as unknown as typeof fetch });
+    const f = mockFetch("ok");
+    const res = await handle(req(payload, "nope"), { ...cfg, fetch: f as unknown as typeof fetch });
     expect(res.status).toBe(401);
     expect(f).not.toHaveBeenCalled();
   });

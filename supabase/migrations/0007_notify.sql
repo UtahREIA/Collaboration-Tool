@@ -32,7 +32,7 @@ create or replace function public.notify_task_assignment()
 returns trigger
 language plpgsql
 security definer
-set search_path = public, extensions
+set search_path = public, extensions, pg_temp
 as $$
 declare
   v_email text;
@@ -46,7 +46,12 @@ begin
   values (new.id, new.assignee_id, v_email, 'pending')
   returning id into v_log;
 
-  if v_url is not null and v_email is not null then
+  if v_email is null then
+    update notification_log set status = 'failed', error = 'no email' where id = v_log;
+    return new;
+  end if;
+
+  if v_url is not null then
     begin
       perform net.http_post(
         url := v_url,
