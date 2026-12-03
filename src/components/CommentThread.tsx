@@ -1,0 +1,70 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { addComment } from "@/app/(app)/my-tasks/actions";
+
+export type CommentView = { id: string; author_name: string; body: string; created_at: string };
+
+export default function CommentThread({ taskId, comments }: { taskId: string; comments: CommentView[] }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [body, setBody] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+    start(async () => {
+      try {
+        const result = await addComment(taskId, body);
+        if ("error" in result) {
+          setError(result.error);
+          return;
+        }
+        setBody("");
+        router.refresh();
+      } catch {
+        setError("Something went wrong. Please try again.");
+      }
+    });
+  }
+
+  return (
+    <section aria-labelledby="comments-heading" className="mt-6 max-w-lg rounded border p-4">
+      <h2 id="comments-heading" className="text-lg font-semibold">Comments</h2>
+      {comments.length === 0 ? (
+        <p className="mt-2 text-sm text-slate-500">No comments yet.</p>
+      ) : (
+        <ul className="mt-2 space-y-3">
+          {comments.map((c) => (
+            <li key={c.id} className="text-sm">
+              <p className="font-medium">
+                {c.author_name}{" "}
+                <time dateTime={c.created_at} className="font-normal text-slate-500">
+                  {new Date(c.created_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}
+                </time>
+              </p>
+              <p className="whitespace-pre-wrap">{c.body}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form onSubmit={onSubmit} className="mt-4 space-y-2">
+        <label className="block text-sm font-medium">
+          Add a comment
+          <textarea
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            rows={3}
+            className="mt-1 block w-full rounded border border-slate-300 px-2 py-1"
+          />
+        </label>
+        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        <button type="submit" disabled={pending || !body.trim()} className="rounded bg-slate-900 px-3 py-1 text-white disabled:opacity-50">
+          Post comment
+        </button>
+      </form>
+    </section>
+  );
+}

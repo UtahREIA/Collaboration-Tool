@@ -3,7 +3,15 @@ import { createClient } from "@/lib/supabase/server";
 import { currentProfile } from "@/lib/auth";
 import { loadPickers } from "@/lib/task-form-data";
 import TaskDialog from "@/components/TaskDialog";
+import CommentThread from "@/components/CommentThread";
 import type { Task } from "@/lib/types";
+
+type CommentRow = {
+  id: string;
+  body: string;
+  created_at: string;
+  author: { full_name: string | null; email: string } | null;
+};
 
 export default async function EditTaskPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -14,5 +22,23 @@ export default async function EditTaskPage({ params }: { params: Promise<{ id: s
   if (error) throw error;
   if (!data) notFound();
   const { people, projects } = await loadPickers(supabase, data as Task);
-  return <TaskDialog task={data as Task} people={people} projects={projects} defaultAssigneeId={profile.id} />;
+  const { data: rows, error: commentsError } = await supabase
+    .from("task_comments")
+    .select("id, body, created_at, author:profiles(full_name, email)")
+    .eq("task_id", id)
+    .order("created_at", { ascending: true })
+    .returns<CommentRow[]>();
+  if (commentsError) throw commentsError;
+  const comments = (rows ?? []).map((c) => ({
+    id: c.id,
+    body: c.body,
+    created_at: c.created_at,
+    author_name: c.author?.full_name || c.author?.email || "Unknown",
+  }));
+  return (
+    <>
+      <TaskDialog task={data as Task} people={people} projects={projects} defaultAssigneeId={profile.id} />
+      <CommentThread taskId={id} comments={comments} />
+    </>
+  );
 }

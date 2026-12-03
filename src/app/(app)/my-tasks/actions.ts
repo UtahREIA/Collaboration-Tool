@@ -86,6 +86,18 @@ export async function archiveTask(id: string): Promise<ActionResult> {
   return write(id, { archived: true });
 }
 
+export async function addComment(taskId: string, body: string): Promise<ActionResult> {
+  const text = (body ?? "").trim();
+  if (!text) return { error: "Comment can't be empty." };
+  const supabase = await createClient();
+  const profile = await currentProfile(supabase);
+  if (!profile) return { error: "You are signed out. Please sign in again." };
+  const { error } = await supabase.from("task_comments").insert({ task_id: taskId, author_id: profile.id, body: text });
+  if (error) return { error: error.message };
+  revalidatePath(`/my-tasks/${taskId}`);
+  return { ok: true };
+}
+
 async function write(id: string, patch: Record<string, unknown>): Promise<ActionResult> {
   const supabase = await createClient();
   const { data, error } = await supabase.from("tasks").update(patch).eq("id", id).select("id");
