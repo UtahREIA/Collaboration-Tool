@@ -198,4 +198,66 @@ describe("row-level security", () => {
     await as("admin");
     expect((await tryQ("insert into invites (email, invited_by) values ('x@test.local', $1)", [adminId])).error).toBeNull();
   });
+  describe("ownership guard (archive+seize bypass)", () => {
+    let otherProj: string; // owned by admin, not by member
+    let ownProj: string;
+    let ownTask: string;
+    beforeEach(async () => {
+      otherProj = projectId;
+      ownProj = (await db.query("insert into projects (name, owner_id) values ('mine', $1) returning id", [memberId])).rows[0].id;
+      ownTask = (await db.query("insert into tasks (title, created_by, project_id) values ('mine', $1, $2) returning id", [memberId, projectId])).rows[0].id;
+    });
+
+    it("member cannot archive + seize another's project", async () => {
+      await as("member");
+      const r = await tryQ("update projects set archived=true, owner_id=$1 where id=$2", [memberId, otherProj]);
+      expect(r.error !== null || r.rowCount === 0).toBe(true);
+      await reset();
+      const c = (await db.query("select archived, owner_id from projects where id=$1", [otherProj])).rows[0];
+      expect(c.archived).toBe(false);
+      expect(c.owner_id).toBe(adminId);
+    });
+
+    it("member cannot archive + seize another's task", async () => {
+      await as("member");
+      const r = await tryQ("update tasks set archived=true, created_by=$1 where id=$2", [memberId, taskId]);
+      expect(r.error !== null || r.rowCount === 0).toBe(true);
+      await reset();
+      const c = (await db.query("select archived, created_by from tasks where id=$1", [taskId])).rows[0];
+      expect(c.archived).toBe(false);
+      expect(c.created_by).toBe(adminId);
+    });
+
+    it("member cannot rewrite owner_id / created_by on another's row", async () => {
+      await as("member");
+      expect((await tryQ("update projects set owner_id=$1 where id=$2", [memberId, otherProj])).error).not.toBeNull();
+      expect((await tryQ("update tasks set created_by=$1 where id=$2", [memberId, taskId])).error).not.toBeNull();
+    });
+
+    it("member cannot rewrite owner_id / created_by on their own row either", async () => {
+      await as("member");
+      expect((await tryQ("update projects set owner_id=$1 where id=$2", [adminId, ownProj])).error).not.toBeNull();
+      expect((await tryQ("update tasks set created_by=$1 where id=$2", [adminId, ownTask])).error).not.toBeNull();
+    });
+
+    it("member can still archive their OWN project and task", async () => {
+      await as("member");
+      expect((await tryQ("update projects set archived=true where id=$1", [ownProj])).error).toBeNull();
+      expect((await tryQ("update tasks set archived=true where id=$1", [ownTask])).error).toBeNull();
+    });
+
+    it("member can still reassign assignee_id and move project_id", async () => {
+      await as("member");
+      const r = await tryQ("update tasks set assignee_id=$1, project_id=$2 where id=$3", [memberId, ownProj, taskId]);
+      expect(r.error).toBeNull();
+      expect(r.rowCount).toBe(1);
+    });
+
+    it("admin can archive and reassign anyone's rows", async () => {
+      await as("admin");
+      expect((await tryQ("update projects set archived=true where id=$1", [ownProj])).rowCount).toBe(1);
+      expect((await tryQ("update tasks set archived=true, created_by=$1 where id=$2", [adminId, ownTask])).rowCount).toBe(1);
+      expect((await tryQ("update tasks set assignee_id=$1 where id=$2", [memberId, taskId])).rowCount).toBe(1);
+    });
+  });
 });
