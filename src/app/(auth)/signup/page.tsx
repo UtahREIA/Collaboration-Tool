@@ -1,0 +1,51 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
+
+export default function SignupPage() {
+  const router = useRouter();
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const { data, error } = await createClient().auth.signUp({
+      email,
+      password,
+      options: { data: { full_name: fullName } },
+    });
+    setBusy(false);
+    if (error) return setError(error.message);
+    if (data.session) {
+      router.push("/");
+      router.refresh();
+    } else {
+      setNotice("Check your email to confirm your account, then log in.");
+    }
+  }
+
+  return (
+    <main className="mx-auto mt-24 max-w-sm p-6">
+      <h1 className="mb-4 text-2xl font-semibold">Sign up</h1>
+      <p className="mb-4 text-sm text-gray-600">Use your @utahreia.org email, or the address you were invited with.</p>
+      <form onSubmit={onSubmit} className="flex flex-col gap-3">
+        <input type="text" placeholder="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} className="rounded border p-2" />
+        <input type="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="rounded border p-2" />
+        <input type="password" required minLength={8} placeholder="Password (min 8 chars)" value={password} onChange={(e) => setPassword(e.target.value)} className="rounded border p-2" />
+        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        {notice && <p role="status" className="text-sm text-green-700">{notice}</p>}
+        <button type="submit" disabled={busy} className="rounded bg-black p-2 text-white disabled:opacity-50">Sign up</button>
+      </form>
+      <p className="mt-4 text-sm">Have an account? <Link href="/login" className="underline">Log in</Link></p>
+    </main>
+  );
+}
