@@ -1,0 +1,2 @@
+-- Intentionally empty. Founder admin profiles are seeded by migration 0005_seed_founders.sql
+-- (single source of truth, so they also exist in production).
