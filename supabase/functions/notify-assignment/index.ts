@@ -1,15 +1,16 @@
-// Edge Function: send the assignment email via Resend, then record the outcome on notification_log.
+// Edge Function: send the assignment email over SMTP (Google Workspace), then record the outcome on notification_log.
 // Called fire-and-forget by the DB trigger through pg_net. Secrets come from function env only:
-//   RESEND_API_KEY, NOTIFY_SECRET, APP_URL, NOTIFY_FROM, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+//   SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, NOTIFY_FROM, NOTIFY_SECRET, APP_URL,
+//   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 
 export interface Config {
-  resendApiKey: string;
   appUrl: string;
   supabaseUrl: string;
   serviceRoleKey: string;
   from: string;
   secret: string;
-  fetch: typeof fetch;
+  send: (msg: { from: string; to: string; subject: string; html: string; text: string }) => Promise<void>;
+  fetch: typeof fetch; // used ONLY for the notification_log PATCH
 }
 
 interface Payload {
@@ -66,14 +67,9 @@ export async function handle(req: Request, cfg: Config): Promise<Response> {
   // 1. Send. Only a failure HERE may mark the row 'failed'.
   let sendError: string | null = null;
   try {
-    const r = await cfg.fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${cfg.resendApiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: cfg.from, to: [p.email], subject, html, text }),
-    });
-    if (!r.ok) sendError = `resend ${r.status}: ${(await r.text()).slice(0, 500)}`;
+    await cfg.send({ from: cfg.from, to: p.email, subject, html, text });
   } catch (e) {
-    sendError = `send error: ${e instanceof Error ? e.message : String(e)}`;
+    sendError = `send error: ${e instanceof Error ? e.message : String(e)}`.slice(0, 500);
   }
   if (sendError) {
     await setStatus(cfg, p.log_id, "failed", sendError);
@@ -88,15 +84,41 @@ export async function handle(req: Request, cfg: Config): Promise<Response> {
 // Runtime entrypoint (Deno only; skipped under Vitest/Node).
 const D = (globalThis as { Deno?: { env: { get(k: string): string | undefined }; serve(h: (r: Request) => Promise<Response>): void } }).Deno;
 if (D && typeof D.serve === "function") {
-  D.serve((req) =>
-    handle(req, {
-      resendApiKey: D.env.get("RESEND_API_KEY") ?? "",
-      appUrl: D.env.get("APP_URL") ?? "",
-      supabaseUrl: D.env.get("SUPABASE_URL") ?? "",
-      serviceRoleKey: D.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
-      from: D.env.get("NOTIFY_FROM") ?? "Tasks <onboarding@resend.dev>",
-      secret: D.env.get("NOTIFY_SECRET") ?? "",
-      fetch,
-    }),
-  );
+  (async () => {
+    // Dynamic import: Deno-only URL module, never loaded under Node/Vitest.
+    // Specifier held in a variable so tsc (Node resolution) does not try to resolve the URL module.
+    const mod = "https://deno.land/x/denomailer@1.6.0/mod.ts";
+    const { SMTPClient } = (await import(/* @vite-ignore */ mod)) as {
+      SMTPClient: new (o: unknown) => {
+        send(m: { from: string; to: string; subject: string; content: string; html: string }): Promise<void>;
+        close(): Promise<void>;
+      };
+    };
+    const host = D.env.get("SMTP_HOST") ?? "smtp.gmail.com";
+    const port = Number(D.env.get("SMTP_PORT") ?? "465");
+    const user = D.env.get("SMTP_USER") ?? "";
+    const pass = D.env.get("SMTP_PASS") ?? "";
+    const send = async (msg: { from: string; to: string; subject: string; html: string; text: string }) => {
+      // port 465 = implicit TLS; 587 = STARTTLS
+      const client = new SMTPClient({
+        connection: { hostname: host, port, tls: port === 465, auth: { username: user, password: pass } },
+      });
+      try {
+        await client.send({ from: msg.from, to: msg.to, subject: msg.subject, content: msg.text, html: msg.html });
+      } finally {
+        await client.close();
+      }
+    };
+    D.serve((req) =>
+      handle(req, {
+        appUrl: D.env.get("APP_URL") ?? "",
+        supabaseUrl: D.env.get("SUPABASE_URL") ?? "",
+        serviceRoleKey: D.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+        from: D.env.get("NOTIFY_FROM") ?? "",
+        secret: D.env.get("NOTIFY_SECRET") ?? "",
+        send,
+        fetch,
+      }),
+    );
+  })();
 }
