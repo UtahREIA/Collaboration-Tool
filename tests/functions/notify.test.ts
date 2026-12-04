@@ -22,7 +22,7 @@ const req = (body: unknown, secret = "s3cret") =>
 
 type Mode = "ok" | "fail" | "throw";
 function mockFetch(resend: Mode, status: Mode = "ok") {
-  return vi.fn(async (u: string | URL | Request) => {
+  return vi.fn(async (u: string | URL | Request, _init?: RequestInit) => {
     const s = String(u);
     if (s.includes("api.resend.com")) {
       if (resend === "throw") throw new Error("network down");
