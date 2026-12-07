@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { currentProfile } from "@/lib/auth";
+import Avatar from "@/components/Avatar";
 
 async function signOut() {
   "use server";
@@ -12,10 +14,9 @@ async function signOut() {
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // Defense in depth: never render app pages without a validated session, even if middleware is bypassed.
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-  const { data: role } = await supabase.rpc("my_role");
-  const isAdmin = role === "admin";
+  const profile = await currentProfile(supabase);
+  if (!profile) redirect("/login");
+  const isAdmin = profile.role === "admin";
 
   return (
     <div className="min-h-screen">
@@ -26,9 +27,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {isAdmin && <Link href="/people" className="hover:underline">People</Link>}
           <Link href="/settings" className="hover:underline">Settings</Link>
         </nav>
-        <form action={signOut}>
-          <button type="submit" className="rounded border px-3 py-1 text-sm hover:bg-gray-100">Sign out</button>
-        </form>
+        <div className="flex items-center gap-4">
+          <Link href="/settings" className="flex items-center gap-2 text-sm hover:underline">
+            <Avatar url={profile.avatar_url} name={profile.full_name} email={profile.email} size={28} />
+            <span>{profile.full_name || profile.email}</span>
+          </Link>
+          <form action={signOut}>
+            <button type="submit" className="rounded border px-3 py-1 text-sm hover:bg-gray-100">Sign out</button>
+          </form>
+        </div>
       </header>
       <main className="p-6">{children}</main>
     </div>
