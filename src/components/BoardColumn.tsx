@@ -31,14 +31,14 @@ export default function BoardColumn({ status, tasks, assignees }: Props) {
   }
 
   return (
-    <section aria-labelledby={`col-${status}`} className="flex-1 rounded border border-slate-200 bg-slate-50 p-3">
+    <section aria-labelledby={`col-${status}`} className="flex-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-3">
       <h2 id={`col-${status}`} className="font-semibold">{label}</h2>
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
       <ul className="mt-2 space-y-2">
         {tasks.map((t) => (
-          <li key={t.id} className="rounded border bg-white p-2">
+          <li key={t.id} className="rounded border dark:border-slate-700 bg-white dark:bg-slate-800 p-2">
             <Link href={`/my-tasks/${t.id}`} className="font-medium hover:underline">{t.title}</Link>
-            <div className="mt-1 flex items-center gap-2 text-sm text-slate-600">
+            <div className="mt-1 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
               <PriorityBadge priority={t.priority} />
               {t.assignee_id ? (
                 <span className="flex items-center gap-1">
@@ -54,7 +54,7 @@ export default function BoardColumn({ status, tasks, assignees }: Props) {
               value={t.status}
               disabled={pending}
               onChange={(e) => move(t.id, e.target.value as Status)}
-              className="mt-1 rounded border border-slate-300 px-1 py-0.5 text-xs"
+              className="mt-1 rounded border border-slate-300 px-1 py-0.5 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400 text-xs"
             >
               {STATUS_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>

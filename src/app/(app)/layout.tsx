@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { currentProfile } from "@/lib/auth";
 import Avatar from "@/components/Avatar";
+import ThemeToggle from "@/components/ThemeToggle";
 
 async function signOut() {
   "use server";
@@ -20,7 +21,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="min-h-screen">
-      <header className="flex items-center justify-between border-b px-6 py-3">
+      <header className="flex items-center justify-between border-b dark:border-slate-700 px-6 py-3">
         <nav aria-label="Main" className="flex gap-4 text-sm font-medium">
           <Link href="/" className="hover:underline">Home</Link>
           <Link href="/my-tasks" className="hover:underline">My Tasks</Link>
@@ -33,8 +34,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Avatar url={profile.avatar_url} name={profile.full_name} email={profile.email} size={28} />
             <span>{profile.full_name || profile.email}</span>
           </Link>
+          <ThemeToggle />
           <form action={signOut}>
-            <button type="submit" className="rounded border px-3 py-1 text-sm hover:bg-gray-100">Sign out</button>
+            <button type="submit" className="rounded border dark:border-slate-700 px-3 py-1 text-sm hover:bg-gray-100 dark:hover:bg-slate-700">Sign out</button>
           </form>
         </div>
       </header>

@@ -22,7 +22,7 @@ export function LocalTime({ iso }: { iso: string }) {
     setText(new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }));
   }, [iso]);
   return (
-    <time dateTime={iso} className="font-normal text-slate-500">
+    <time dateTime={iso} className="font-normal text-slate-500 dark:text-slate-400">
       {text}
     </time>
   );
@@ -53,10 +53,10 @@ export default function CommentThread({ taskId, comments }: { taskId: string; co
   }
 
   return (
-    <section aria-labelledby="comments-heading" className="mt-6 max-w-lg rounded border p-4">
+    <section aria-labelledby="comments-heading" className="mt-6 max-w-lg rounded border dark:border-slate-700 p-4">
       <h2 id="comments-heading" className="text-lg font-semibold">Comments</h2>
       {comments.length === 0 ? (
-        <p className="mt-2 text-sm text-slate-500">No comments yet.</p>
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">No comments yet.</p>
       ) : (
         <ul className="mt-2 space-y-3">
           {comments.map((c) => (
@@ -80,12 +80,12 @@ export default function CommentThread({ taskId, comments }: { taskId: string; co
             value={body}
             onChange={(e) => setBody(e.target.value)}
             rows={3}
-            className="mt-1 block w-full rounded border border-slate-300 px-2 py-1"
+            className="mt-1 block w-full rounded border border-slate-300 px-2 py-1 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400"
           />
         </label>
-        <p className="text-xs text-slate-500">Mention a teammate with @firstname.</p>
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-        <button type="submit" disabled={pending || !body.trim()} className="rounded bg-slate-900 px-3 py-1 text-white disabled:opacity-50">
+        <p className="text-xs text-slate-500 dark:text-slate-400">Mention a teammate with @firstname.</p>
+        {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
+        <button type="submit" disabled={pending || !body.trim()} className="rounded bg-slate-900 dark:bg-slate-200 px-3 py-1 text-white dark:text-slate-900 disabled:opacity-50">
           Post comment
         </button>
       </form>

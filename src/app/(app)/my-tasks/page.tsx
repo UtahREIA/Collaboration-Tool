@@ -25,10 +25,10 @@ export default async function MyTasksPage() {
     <div>
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">My Tasks</h1>
-        <Link href="/my-tasks/new" className="rounded bg-slate-900 px-3 py-1 text-sm text-white">New task</Link>
+        <Link href="/my-tasks/new" className="rounded bg-slate-900 dark:bg-slate-200 px-3 py-1 text-sm text-white dark:text-slate-900">New task</Link>
       </div>
       {groups.length === 0 ? (
-        <p className="mt-4 text-slate-600">No tasks assigned to you.</p>
+        <p className="mt-4 text-slate-600 dark:text-slate-300">No tasks assigned to you.</p>
       ) : (
         groups.map((g) => (
           <section key={g.priority} aria-labelledby={`group-${g.priority}`} className="mt-6">
