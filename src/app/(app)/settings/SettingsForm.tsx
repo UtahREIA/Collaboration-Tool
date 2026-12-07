@@ -1,7 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import Cropper from "react-easy-crop";
 import PasswordField from "@/components/PasswordField";
+import { getCroppedBlob, type PixelCrop } from "@/lib/cropImage";
 import { updateMyProfile, changePassword, uploadAvatar, type ActionResult } from "./actions";
 
 function useRun() {
@@ -19,7 +22,7 @@ function useRun() {
       }
     });
   }
-  return { pending, msg, run };
+  return { pending, msg, run, clear: () => setMsg(null) };
 }
 
 function Msg({ msg }: { msg: { kind: "error" | "ok"; text: string } | null }) {
@@ -28,24 +31,81 @@ function Msg({ msg }: { msg: { kind: "error" | "ok"; text: string } | null }) {
 }
 
 export function AvatarSection({ avatarUrl, name }: { avatarUrl: string | null; name: string }) {
-  const { pending, msg, run } = useRun();
+  const { pending, msg, run, clear } = useRun();
+  const router = useRouter();
   const initial = (name.trim()[0] ?? "?").toUpperCase();
+  const [imageSrc, setImageSrc] = useState<string | null>(null);
+  const [crop, setCrop] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [croppedAreaPixels, setCroppedAreaPixels] = useState<PixelCrop | null>(null);
+
+  function reset() {
+    setImageSrc(null);
+    setCrop({ x: 0, y: 0 });
+    setZoom(1);
+    setCroppedAreaPixels(null);
+  }
+
+  function onFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    clear();
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      setCrop({ x: 0, y: 0 });
+      setZoom(1);
+      setCroppedAreaPixels(null);
+      setImageSrc(typeof reader.result === "string" ? reader.result : null);
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  }
+
+  function upload() {
+    if (!croppedAreaPixels || !imageSrc) return;
+    const src = imageSrc;
+    const area = croppedAreaPixels;
+    run(async () => {
+      const blob = await getCroppedBlob(src, area, 512);
+      const file = new File([blob], "avatar.jpg", { type: "image/jpeg" });
+      const fd = new FormData();
+      fd.append("file", file);
+      const r = await uploadAvatar(fd);
+      if ("ok" in r) {
+        reset();
+        router.refresh();
+      }
+      return r;
+    }, "Photo updated.");
+  }
+
   return (
     <section className="card flex flex-col gap-3 p-4">
       <h2 className="font-medium">Headshot</h2>
-      <form
-        className="flex flex-col gap-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const form = e.currentTarget;
-          const fd = new FormData(form);
-          run(async () => {
-            const r = await uploadAvatar(fd);
-            if ("ok" in r) form.reset();
-            return r;
-          }, "Photo updated.");
-        }}
-      >
+      {imageSrc ? (
+        <div className="flex flex-col gap-3">
+          <div className="relative h-64 w-full overflow-hidden rounded-md bg-stone-900">
+            <Cropper
+              image={imageSrc}
+              crop={crop}
+              zoom={zoom}
+              aspect={1}
+              cropShape="round"
+              showGrid={false}
+              onCropChange={setCrop}
+              onZoomChange={setZoom}
+              onCropComplete={(_, areaPixels) => setCroppedAreaPixels(areaPixels)}
+            />
+          </div>
+          <label className="flex items-center gap-3 text-sm">Zoom
+            <input type="range" min={1} max={3} step={0.1} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} aria-label="Zoom" className="flex-1" />
+          </label>
+          <div className="flex gap-2">
+            <button type="button" disabled={pending || !croppedAreaPixels} onClick={upload} className="btn-primary">Upload</button>
+            <button type="button" disabled={pending} onClick={reset} className="btn-secondary">Cancel</button>
+          </div>
+        </div>
+      ) : (
         <div className="flex items-center gap-4">
           {avatarUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -53,13 +113,10 @@ export function AvatarSection({ avatarUrl, name }: { avatarUrl: string | null; n
           ) : (
             <div aria-label="No headshot" className="flex h-20 w-20 items-center justify-center rounded-full border dark:border-stone-700 bg-stone-100 dark:bg-stone-700 text-2xl text-stone-500 dark:text-stone-400">{initial}</div>
           )}
-          <input type="file" name="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Headshot file" className="text-sm" />
+          <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Headshot file" onChange={onFile} className="text-sm" />
         </div>
-        <div>
-          <button type="submit" disabled={pending} className="btn-primary">Upload</button>
-        </div>
-        <Msg msg={msg} />
-      </form>
+      )}
+      <Msg msg={msg} />
     </section>
   );
 }
