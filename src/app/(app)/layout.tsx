@@ -14,6 +14,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
+  const { data: role } = await supabase.rpc("my_role");
+  const isAdmin = role === "admin";
 
   return (
     <div className="min-h-screen">
@@ -21,6 +23,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <nav aria-label="Main" className="flex gap-4 text-sm font-medium">
           <Link href="/my-tasks" className="hover:underline">My Tasks</Link>
           <Link href="/projects" className="hover:underline">Projects</Link>
+          {isAdmin && <Link href="/people" className="hover:underline">People</Link>}
         </nav>
         <form action={signOut}>
           <button type="submit" className="rounded border px-3 py-1 text-sm hover:bg-gray-100">Sign out</button>

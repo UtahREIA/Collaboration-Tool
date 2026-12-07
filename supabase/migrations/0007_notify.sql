@@ -2,12 +2,12 @@
 -- direct service-role insert) notifies the assignee.
 -- Guarantee: the notification_log row is written in the SAME transaction as the task write.
 -- The email itself is sent out of band: pg_net queues an HTTP call that fires after commit,
--- and the Edge Function updates the log row to 'sent' or 'failed'. A Resend outage therefore
+-- and the Next.js /api/notify route updates the log row to 'sent' or 'failed'. An SMTP outage therefore
 -- can never roll back a task. Failed/pending rows are retriable (see notification_log_retry_idx).
 --
 -- Config (never hardcode secrets here). Set per environment, e.g.:
---   alter database postgres set app.notify_url = 'https://<ref>.functions.supabase.co/notify-assignment';
---   alter database postgres set app.notify_secret = '<same value as the function NOTIFY_SECRET secret>';
+--   alter database postgres set app.notify_url = 'https://<your-app-domain>/api/notify';
+--   alter database postgres set app.notify_secret = '<same value as the app's NOTIFY_SECRET env var>';
 -- If app.notify_url is unset, the row stays 'pending' and no HTTP call is made.
 
 create extension if not exists pg_net with schema extensions;
