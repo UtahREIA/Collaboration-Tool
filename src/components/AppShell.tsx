@@ -25,7 +25,8 @@ export default function AppShell({ isAdmin, profile, signOut, children }: Props)
 
   const logo = (
     <>
-      <span className="hero-gradient flex h-8 w-8 items-center justify-center rounded-lg font-bold">U</span>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/utah-reia-logo.png" alt="Utah REIA" width={32} height={32} className="h-8 w-8 rounded-lg object-contain" />
       <span className="font-semibold">Utah REIA</span>
     </>
   );
