@@ -16,6 +16,7 @@ export type TaskInput = {
   priority?: Priority;
   status?: Status;
   due_date?: string | null;
+  parent_task_id?: string | null;
 };
 // created_by is deliberately absent: it is set on insert only and is immutable afterwards.
 export type TaskPatch = Partial<TaskInput>;
@@ -44,9 +45,11 @@ export async function createTask(input: TaskInput): Promise<ActionResult> {
     completed_at: status === "done" ? new Date().toISOString() : null,
     due_date: input.due_date || null,
     created_by: profile.id,
+    parent_task_id: input.parent_task_id ?? null,
   });
   if (error) return { error: error.message };
   revalidatePath("/my-tasks");
+  if (input.parent_task_id) revalidatePath(`/my-tasks/${input.parent_task_id}`);
   return { ok: true };
 }
 
