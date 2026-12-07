@@ -3,19 +3,20 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { Bell, Menu, X } from "lucide-react";
 import Avatar from "@/components/Avatar";
 import Sidebar from "@/components/Sidebar";
 import ThemeToggle from "@/components/ThemeToggle";
 
 type Props = {
   isAdmin: boolean;
+  unread: number;
   profile: { full_name: string | null; email: string; avatar_url: string | null };
   signOut: () => void;
   children: React.ReactNode;
 };
 
-export default function AppShell({ isAdmin, profile, signOut, children }: Props) {
+export default function AppShell({ isAdmin, unread, profile, signOut, children }: Props) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
 
@@ -34,7 +35,7 @@ export default function AppShell({ isAdmin, profile, signOut, children }: Props)
   const sidebar = (
     <>
       <div className="flex items-center gap-2 px-4 py-4">{logo}</div>
-      <Sidebar isAdmin={isAdmin} />
+      <Sidebar isAdmin={isAdmin} unread={unread} />
       <div className="mt-auto border-t border-stone-200 p-3 dark:border-stone-700">
         <Link href="/settings" className="mb-2 flex items-center gap-2 rounded-md p-2 hover:bg-stone-100 dark:hover:bg-stone-700">
           <Avatar url={profile.avatar_url} name={profile.full_name} email={profile.email} size={32} />
@@ -61,7 +62,15 @@ export default function AppShell({ isAdmin, profile, signOut, children }: Props)
             <Menu size={20} />
           </button>
           {logo}
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2">
+            <Link href="/notifications" aria-label="Notifications" className="relative btn-secondary px-2">
+              <Bell size={20} />
+              {unread > 0 && (
+                <span className="absolute -right-1 -top-1 min-w-[18px] rounded-full bg-amber-600 px-1 text-center text-[11px] font-semibold text-white">
+                  {unread > 9 ? "9+" : unread}
+                </span>
+              )}
+            </Link>
             <ThemeToggle />
           </div>
         </div>
