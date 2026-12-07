@@ -31,7 +31,7 @@ export default function BoardColumn({ status, tasks, assignees }: Props) {
   }
 
   return (
-    <section aria-labelledby={`col-${status}`} className="flex-1 rounded-lg border border-stone-200 bg-stone-100 p-3 dark:border-stone-700 dark:bg-stone-900/50">
+    <section aria-labelledby={`col-${status}`} className="min-w-[16rem] flex-1 rounded-lg border border-stone-200 bg-stone-100 p-3 dark:border-stone-700 dark:bg-stone-900/50">
       <h2 id={`col-${status}`} className="font-semibold">{label}</h2>
       {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
       <ul className="mt-2 space-y-2">
