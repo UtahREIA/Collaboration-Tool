@@ -77,6 +77,15 @@ describe("handleNotify", () => {
     expect(d.setStatus).not.toHaveBeenCalled();
   });
 
+  it("empty server secret never matches an empty header -> 401", async () => {
+    const d = deps();
+    d.secret = "";
+    const res = await handleNotify(req(payload, ""), d);
+    expect(res.status).toBe(401);
+    expect(d.sendMail).not.toHaveBeenCalled();
+    expect(d.setStatus).not.toHaveBeenCalled();
+  });
+
   it("bad json -> 400 and missing fields -> 400, no send", async () => {
     const d = deps();
     expect((await handleNotify(req("{not json"), d)).status).toBe(400);

@@ -12,6 +12,7 @@ function transporter(): Transporter {
   cached = nodemailer.createTransport({
     host, port, secure: port === 465, // 465 implicit TLS; 587 STARTTLS
     auth: { user, pass },
+    connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000, // never let a hung socket pin the function
   });
   return cached;
 }

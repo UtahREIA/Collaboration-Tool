@@ -1,3 +1,5 @@
+import { timingSafeEqual } from "node:crypto";
+
 export interface NotifyDeps {
   secret: string;
   appUrl: string;
@@ -13,12 +15,20 @@ interface Payload {
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+function secretOk(header: string | null, secret: string): boolean {
+  if (!secret || header === null) return false; // fail closed on unset secret
+  const a = Buffer.from(header);
+  const b = Buffer.from(secret);
+  if (a.length !== b.length) return false; // timingSafeEqual throws on unequal lengths
+  return timingSafeEqual(a, b);
+}
+
 async function safeSetStatus(deps: NotifyDeps, logId: string, status: "sent" | "failed", error?: string | null): Promise<boolean> {
   try { return await deps.setStatus(logId, status, error ?? null); } catch { return false; }
 }
 
 export async function handleNotify(req: Request, deps: NotifyDeps): Promise<Response> {
-  if (!deps.secret || req.headers.get("x-notify-secret") !== deps.secret) {
+  if (!deps.secret || !secretOk(req.headers.get("x-notify-secret"), deps.secret)) {
     return new Response("unauthorized", { status: 401 });
   }
   let p: Payload;

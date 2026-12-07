@@ -465,11 +465,6 @@
     // },
   },
 
-  // Called by pg_net from the DB trigger with only x-notify-secret (no JWT), so the gateway must not verify JWT.
-  "functions": {
-    "notify-assignment": { "verify_jwt": false }
-  },
-
   "analytics": {
     "enabled": true,
     "port": 54327,
