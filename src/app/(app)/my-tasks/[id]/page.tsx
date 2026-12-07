@@ -5,6 +5,8 @@ import { loadPickers } from "@/lib/task-form-data";
 import TaskDialog from "@/components/TaskDialog";
 import CommentThread from "@/components/CommentThread";
 import Subtasks from "@/components/Subtasks";
+import TaskActivity from "@/components/TaskActivity";
+import type { ActivityRow } from "@/lib/activity";
 import type { SubtaskLite } from "@/lib/subtasks";
 import type { Task } from "@/lib/types";
 
@@ -44,11 +46,19 @@ export default async function EditTaskPage({ params }: { params: Promise<{ id: s
     .eq("archived", false)
     .order("created_at", { ascending: true });
   if (subsError) throw subsError;
+  const { data: activity, error: activityError } = await supabase
+    .from("task_activity")
+    .select("id, action, detail, created_at, actor:profiles(full_name, email, avatar_url)")
+    .eq("task_id", id)
+    .order("created_at", { ascending: false })
+    .returns<ActivityRow[]>();
+  if (activityError) throw activityError;
   return (
     <>
       <TaskDialog task={data as Task} people={people} projects={projects} defaultAssigneeId={profile.id} />
       <Subtasks parentId={id} parentProjectId={(data as Task).project_id} subtasks={(subs ?? []) as SubtaskLite[]} />
       <CommentThread taskId={id} comments={comments} />
+      <TaskActivity rows={activity ?? []} />
     </>
   );
 }

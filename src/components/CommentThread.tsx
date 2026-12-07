@@ -8,7 +8,7 @@ export type CommentView = { id: string; author_name: string; body: string; creat
 
 // Server and first client render emit the ISO string; the viewer's local time is swapped in after mount,
 // so SSR and hydration agree regardless of timezone.
-function LocalTime({ iso }: { iso: string }) {
+export function LocalTime({ iso }: { iso: string }) {
   const [text, setText] = useState(iso);
   useEffect(() => {
     setText(new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }));
