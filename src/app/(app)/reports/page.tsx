@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { currentProfile } from "@/lib/auth";
 import { aggregateReport, resolveRange, type RangePreset } from "@/lib/reports";
 import ReportFilters from "@/components/ReportFilters";
+import ExportReportButton from "@/components/ExportReportButton";
 
 const PRESETS: RangePreset[] = ["day", "week", "month", "year", "custom"];
 
@@ -35,7 +36,10 @@ export default async function ReportsPage({
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Reports</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">Reports</h1>
+        <ExportReportButton members={members} overall={overall} range={range} />
+      </div>
       <ReportFilters preset={preset} from={range.start} to={range.end} />
       <div className="grid gap-4 sm:grid-cols-3">
         {stats.map(({ label, value, Icon, note }) => (
