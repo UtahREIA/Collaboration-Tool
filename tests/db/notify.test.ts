@@ -58,11 +58,11 @@ describe("assignment notification trigger", () => {
     expect(await logs(t)).toHaveLength(2);
   });
 
-  it("with app.notify_url set, an assignment enqueues exactly one pg_net request (proves http_post is called)", async () => {
+  it("with notify_config.notify_url set, an assignment enqueues exactly one pg_net request (proves http_post is called)", async () => {
     // pg_net queues the request inside the txn and only sends after COMMIT, so the queue row is
     // visible here without committing (and without racing the pg_net worker).
-    await db.query("select set_config('app.notify_url','http://127.0.0.1:1/nope',true)");
-    await db.query("select set_config('app.notify_secret','x',true)");
+    await db.query("delete from notify_config");
+    await db.query("insert into notify_config (key,value) values ('notify_url','http://127.0.0.1:1/nope'),('notify_secret','x')");
     const before = (await db.query("select count(*)::int n from net.http_request_queue")).rows[0].n;
     const t = await db.query("insert into tasks (title, assignee_id) values ('T4',$1) returning id", [a]);
     const after = (await db.query("select count(*)::int n from net.http_request_queue")).rows[0].n;
@@ -70,11 +70,13 @@ describe("assignment notification trigger", () => {
     const q = await db.query("select url, convert_from(body,'UTF8')::jsonb body from net.http_request_queue order by id desc limit 1");
     expect(q.rows[0].url).toBe("http://127.0.0.1:1/nope");
     expect(q.rows[0].body).toMatchObject({ task_id: t.rows[0].id, email: "n-a@test.local", title: "T4" });
+    const h = await db.query("select (headers->>'x-notify-secret') h from net.http_request_queue order by id desc limit 1");
+    expect(h.rows[0].h).toBe("x");
     expect((await logs(t.rows[0].id))[0].status).toBe("pending");
   });
 
-  it("no app.notify_url: no request enqueued, log stays pending", async () => {
-    await db.query("select set_config('app.notify_url','',true)");
+  it("no notify_config.notify_url: no request enqueued, log stays pending", async () => {
+    await db.query("delete from notify_config");
     const before = (await db.query("select count(*)::int n from net.http_request_queue")).rows[0].n;
     const t = await db.query("insert into tasks (title, assignee_id) values ('T4b',$1) returning id", [a]);
     expect((await db.query("select count(*)::int n from net.http_request_queue")).rows[0].n).toBe(before);
@@ -82,7 +84,8 @@ describe("assignment notification trigger", () => {
   });
 
   it("enqueue failure marks the log 'failed' with an 'enqueue:' error while the task row persists", async () => {
-    await db.query("select set_config('app.notify_url','not a url',true)");
+    await db.query("delete from notify_config");
+    await db.query("insert into notify_config (key,value) values ('notify_url','not a url')");
     const t = await db.query("insert into tasks (title, assignee_id) values ('T4c',$1) returning id", [a]);
     expect((await db.query("select 1 from tasks where id=$1", [t.rows[0].id])).rowCount).toBe(1);
     const rows = await logs(t.rows[0].id);
