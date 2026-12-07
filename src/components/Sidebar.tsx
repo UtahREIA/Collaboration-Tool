@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, CheckSquare, FolderKanban, Trash2, Users, Settings } from "lucide-react";
+import { Home, CheckSquare, FolderKanban, Trash2, Users, Settings, BarChart3 } from "lucide-react";
 
 const BASE = [
   { href: "/", label: "Home", Icon: Home },
@@ -15,7 +15,7 @@ export default function Sidebar({ isAdmin }: { isAdmin: boolean }) {
   const path = usePathname();
   const items = [
     ...BASE,
-    ...(isAdmin ? [{ href: "/people", label: "People", Icon: Users }] : []),
+    ...(isAdmin ? [{ href: "/people", label: "People", Icon: Users }, { href: "/reports", label: "Reports", Icon: BarChart3 }] : []),
     { href: "/settings", label: "Settings", Icon: Settings },
   ];
   const active = (href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));
