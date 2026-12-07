@@ -6,7 +6,7 @@
 -- can never roll back a task. Failed/pending rows are retriable (see notification_log_retry_idx).
 --
 -- Config (never hardcode secrets here). Set per environment, e.g.:
---   alter database postgres set app.notify_url = 'https://<ref>.functions.supabase.co/notify-assignment';
+--   alter database postgres set app.notify_url = 'https://<your-app-domain>/api/notify';
 --   alter database postgres set app.notify_secret = '<same value as the function NOTIFY_SECRET secret>';
 -- If app.notify_url is unset, the row stays 'pending' and no HTTP call is made.
 
