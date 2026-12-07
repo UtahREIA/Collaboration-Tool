@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { archiveTask, createTask, setStatus, updateTask } from "@/app/(app)/my-tasks/actions";
+import { createTask, setStatus, trashTask, updateTask } from "@/app/(app)/my-tasks/actions";
 import type { ActionResult } from "@/app/(app)/my-tasks/actions";
 import type { Priority, Status, Task } from "@/lib/types";
 
@@ -14,11 +14,12 @@ type Props = {
   people: PersonOption[];
   projects: ProjectOption[];
   defaultAssigneeId: string;
+  canDelete?: boolean;
 };
 
 const field = "input mt-1";
 
-export default function TaskDialog({ task, people, projects, defaultAssigneeId }: Props) {
+export default function TaskDialog({ task, people, projects, defaultAssigneeId, canDelete }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -117,9 +118,19 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId }
               <button type="button" disabled={pending} onClick={() => run(() => setStatus(task.id, "done"))} className="btn-secondary">
                 Mark done
               </button>
-              <button type="button" disabled={pending} onClick={() => run(() => archiveTask(task.id))} className="btn-secondary">
-                Archive
-              </button>
+              {canDelete && (
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => {
+                    if (!confirm("Delete this task? It moves to Trash and is permanently removed after 30 days.")) return;
+                    run(() => trashTask(task.id));
+                  }}
+                  className="btn-secondary text-red-600 border-red-300 hover:bg-red-50 dark:text-red-400 dark:border-red-700 dark:hover:bg-red-950"
+                >
+                  Delete
+                </button>
+              )}
             </>
           )}
           <button type="button" onClick={() => router.push("/my-tasks")} className="btn-secondary">Cancel</button>

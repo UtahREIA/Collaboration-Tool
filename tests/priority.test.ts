@@ -5,7 +5,7 @@ import type { Task } from "@/lib/types";
 const t = (id: string, priority: Task["priority"], due_date: string | null): Task => ({
   id, title: id, description: null, assignee_id: null, project_id: null, priority,
   status: "todo", due_date, parent_task_id: null, created_by: null,
-  created_at: "2026-01-01T00:00:00Z", completed_at: null, archived: false,
+  created_at: "2026-01-01T00:00:00Z", completed_at: null, archived: false, archived_at: null,
 });
 
 describe("priorityRank", () => {

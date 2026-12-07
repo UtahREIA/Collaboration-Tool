@@ -55,9 +55,10 @@ export default async function EditTaskPage({ params }: { params: Promise<{ id: s
     .order("created_at", { ascending: false })
     .returns<ActivityRow[]>();
   if (activityError) throw activityError;
+  const canDelete = profile.role === "admin" || (data as Task).created_by === profile.id;
   return (
     <>
-      <TaskDialog task={data as Task} people={people} projects={projects} defaultAssigneeId={profile.id} />
+      <TaskDialog task={data as Task} people={people} projects={projects} defaultAssigneeId={profile.id} canDelete={canDelete} />
       <Subtasks parentId={id} parentProjectId={(data as Task).project_id} subtasks={(subs ?? []) as SubtaskLite[]} />
       <CommentThread taskId={id} comments={comments} />
       <TaskActivity rows={activity ?? []} />

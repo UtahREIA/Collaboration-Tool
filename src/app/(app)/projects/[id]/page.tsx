@@ -5,6 +5,7 @@ import { currentProfile } from "@/lib/auth";
 import AddProjectTask from "@/components/AddProjectTask";
 import BoardColumn from "@/components/BoardColumn";
 import { STATUS_OPTIONS } from "@/lib/status";
+import ProjectDangerZone from "@/components/ProjectDangerZone";
 import TaskRow from "@/components/TaskRow";
 import ViewToggle from "@/components/ViewToggle";
 import type { Project, Task } from "@/lib/types";
@@ -38,7 +39,8 @@ export default async function ProjectPage({
   const assignees: Record<string, { name: string; avatar_url: string | null }> = Object.fromEntries(
     (peopleRes.data ?? []).map((p) => [p.id, { name: p.full_name || p.email, avatar_url: p.avatar_url }]),
   );
-  const basePath = `/projects/${(project as Project).id}`;
+  const canDelete = profile.role === "admin" || (project as Project).owner_id === profile.id;
+  const basePath =`/projects/${(project as Project).id}`;
 
   return (
     <div>
@@ -60,14 +62,15 @@ export default async function ProjectPage({
           ))}
         </div>
       ) : tasks.length === 0 ? (
-        <p className="mt-6 text-slate-600 dark:text-slate-300">No tasks in this project yet.</p>
+        <p className="mt-6 text-stone-600 dark:text-stone-300">No tasks in this project yet.</p>
       ) : (
-        <ul className="card mt-6 divide-y divide-slate-200 dark:divide-slate-700 px-4">
+        <ul className="card mt-6 divide-y divide-stone-200 dark:divide-stone-700 px-4">
           {tasks.map((t) => (
             <TaskRow key={t.id} task={t} assignees={assignees} />
           ))}
         </ul>
       )}
+      {canDelete && <ProjectDangerZone projectId={id} />}
     </div>
   );
 }

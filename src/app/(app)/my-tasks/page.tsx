@@ -29,8 +29,8 @@ export default async function MyTasksPage() {
         <Link href="/my-tasks/new" className="btn-primary inline-flex items-center gap-1"><Plus size={16} />New task</Link>
       </div>
       {groups.length === 0 ? (
-        <div className="card mt-4 flex flex-col items-center gap-2 p-8 text-center text-slate-600 dark:text-slate-300">
-          <ClipboardList size={32} className="text-teal-600 dark:text-teal-400" />
+        <div className="card mt-4 flex flex-col items-center gap-2 p-8 text-center text-stone-600 dark:text-stone-300">
+          <ClipboardList size={32} className="text-amber-600 dark:text-amber-400" />
           <p>No tasks assigned to you.</p>
         </div>
       ) : (

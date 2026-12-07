@@ -22,14 +22,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex min-h-screen">
-      <aside className="flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+      <aside className="flex w-60 shrink-0 flex-col border-r border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-800">
         <div className="flex items-center gap-2 px-4 py-4">
           <span className="hero-gradient flex h-8 w-8 items-center justify-center rounded-lg font-bold">U</span>
           <span className="font-semibold">Utah REIA</span>
         </div>
         <Sidebar isAdmin={isAdmin} />
-        <div className="mt-auto border-t border-slate-200 p-3 dark:border-slate-700">
-          <Link href="/settings" className="mb-2 flex items-center gap-2 rounded-md p-2 hover:bg-slate-100 dark:hover:bg-slate-700">
+        <div className="mt-auto border-t border-stone-200 p-3 dark:border-stone-700">
+          <Link href="/settings" className="mb-2 flex items-center gap-2 rounded-md p-2 hover:bg-stone-100 dark:hover:bg-stone-700">
             <Avatar url={profile.avatar_url} name={profile.full_name} email={profile.email} size={32} />
             <span className="truncate text-sm font-medium">{profile.full_name || profile.email}</span>
           </Link>

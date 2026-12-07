@@ -53,12 +53,12 @@ export default function Subtasks({
     <section aria-labelledby="subtasks-heading" className="card mt-6 max-w-lg p-4">
       <div className="flex items-center gap-2">
         <h2 id="subtasks-heading" className="text-lg font-semibold">Subtasks</h2>
-        <span className="rounded-full bg-teal-50 dark:bg-teal-950 px-2 py-0.5 text-xs text-teal-700 dark:text-teal-300" aria-label={`${done} of ${total} done`}>
+        <span className="rounded-full bg-amber-50 dark:bg-amber-950 px-2 py-0.5 text-xs text-amber-700 dark:text-amber-300" aria-label={`${done} of ${total} done`}>
           {done}/{total}
         </span>
       </div>
       {subtasks.length === 0 ? (
-        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">No subtasks yet.</p>
+        <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">No subtasks yet.</p>
       ) : (
         <ul className="mt-2 space-y-2">
           {subtasks.map((s) => {
@@ -72,10 +72,10 @@ export default function Subtasks({
                   onChange={(e) => run(() => setStatus(s.id, e.target.checked ? "done" : "todo"))}
                   aria-label={`Mark "${s.title}" ${isDone ? "not done" : "done"}`}
                 />
-                <Link href={`/my-tasks/${s.id}`} className={`link ${isDone ? "text-slate-500 dark:text-slate-400 line-through" : ""}`}>
+                <Link href={`/my-tasks/${s.id}`} className={`link ${isDone ? "text-stone-500 dark:text-stone-400 line-through" : ""}`}>
                   {s.title}
                 </Link>
-                {s.due_date && <span className="ml-auto text-xs text-slate-500 dark:text-slate-400">{s.due_date}</span>}
+                {s.due_date && <span className="ml-auto text-xs text-stone-500 dark:text-stone-400">{s.due_date}</span>}
               </li>
             );
           })}

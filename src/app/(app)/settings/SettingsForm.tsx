@@ -49,9 +49,9 @@ export function AvatarSection({ avatarUrl, name }: { avatarUrl: string | null; n
         <div className="flex items-center gap-4">
           {avatarUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={avatarUrl} alt="Your headshot" className="h-20 w-20 rounded-full border dark:border-slate-700 object-cover" />
+            <img src={avatarUrl} alt="Your headshot" className="h-20 w-20 rounded-full border dark:border-stone-700 object-cover" />
           ) : (
-            <div aria-label="No headshot" className="flex h-20 w-20 items-center justify-center rounded-full border dark:border-slate-700 bg-slate-100 dark:bg-slate-700 text-2xl text-slate-500 dark:text-slate-400">{initial}</div>
+            <div aria-label="No headshot" className="flex h-20 w-20 items-center justify-center rounded-full border dark:border-stone-700 bg-stone-100 dark:bg-stone-700 text-2xl text-stone-500 dark:text-stone-400">{initial}</div>
           )}
           <input type="file" name="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Headshot file" className="text-sm" />
         </div>
