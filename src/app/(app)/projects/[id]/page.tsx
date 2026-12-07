@@ -30,12 +30,14 @@ export default async function ProjectPage({
 
   const [tasksRes, peopleRes] = await Promise.all([
     supabase.from("tasks").select("*").eq("project_id", id).eq("archived", false).order("created_at"),
-    supabase.from("people").select("id, full_name, email"),
+    supabase.from("people").select("id, full_name, email, avatar_url"),
   ]);
   if (tasksRes.error) throw tasksRes.error;
   if (peopleRes.error) throw peopleRes.error;
   const tasks = (tasksRes.data ?? []) as Task[];
-  const assigneeNames = Object.fromEntries((peopleRes.data ?? []).map((p) => [p.id, p.full_name || p.email]));
+  const assignees: Record<string, { name: string; avatar_url: string | null }> = Object.fromEntries(
+    (peopleRes.data ?? []).map((p) => [p.id, { name: p.full_name || p.email, avatar_url: p.avatar_url }]),
+  );
   const basePath = `/projects/${(project as Project).id}`;
 
   return (
@@ -53,7 +55,7 @@ export default async function ProjectPage({
               key={o.value}
               status={o.value}
               tasks={tasks.filter((t) => t.status === o.value)}
-              assigneeNames={assigneeNames}
+              assignees={assignees}
             />
           ))}
         </div>
@@ -62,7 +64,7 @@ export default async function ProjectPage({
       ) : (
         <ul className="mt-6">
           {tasks.map((t) => (
-            <TaskRow key={t.id} task={t} />
+            <TaskRow key={t.id} task={t} assignees={assignees} />
           ))}
         </ul>
       )}

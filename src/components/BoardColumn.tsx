@@ -7,10 +7,11 @@ import { setStatus } from "@/app/(app)/my-tasks/actions";
 import { STATUS_OPTIONS } from "@/lib/status";
 import type { Status, Task } from "@/lib/types";
 import PriorityBadge from "./PriorityBadge";
+import Avatar from "./Avatar";
 
-type Props = { status: Status; tasks: Task[]; assigneeNames: Record<string, string> };
+type Props = { status: Status; tasks: Task[]; assignees: Record<string, { name: string; avatar_url: string | null }> };
 
-export default function BoardColumn({ status, tasks, assigneeNames }: Props) {
+export default function BoardColumn({ status, tasks, assignees }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +40,14 @@ export default function BoardColumn({ status, tasks, assigneeNames }: Props) {
             <Link href={`/my-tasks/${t.id}`} className="font-medium hover:underline">{t.title}</Link>
             <div className="mt-1 flex items-center gap-2 text-sm text-slate-600">
               <PriorityBadge priority={t.priority} />
-              <span>{t.assignee_id ? (assigneeNames[t.assignee_id] ?? "Unknown") : "Unassigned"}</span>
+              {t.assignee_id ? (
+                <span className="flex items-center gap-1">
+                  <Avatar url={assignees[t.assignee_id]?.avatar_url} name={assignees[t.assignee_id]?.name} size={20} />
+                  {assignees[t.assignee_id]?.name ?? "Unknown"}
+                </span>
+              ) : (
+                <span>Unassigned</span>
+              )}
             </div>
             <select
               aria-label={`Move ${t.title}`}
