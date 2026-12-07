@@ -1,4 +1,5 @@
 { "crons": [
   { "path": "/api/cron/recurring", "schedule": "0 13 * * *" },
-  { "path": "/api/cron/reminders", "schedule": "0 14 * * *" }
+  { "path": "/api/cron/reminders", "schedule": "0 14 * * *" },
+  { "path": "/api/cron/purge", "schedule": "0 15 * * *" }
 ] }
