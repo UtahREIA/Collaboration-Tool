@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, CheckSquare, FolderKanban, Users, Settings } from "lucide-react";
+import { Home, CheckSquare, FolderKanban, Trash2, Users, Settings } from "lucide-react";
 
 const BASE = [
   { href: "/", label: "Home", Icon: Home },
   { href: "/my-tasks", label: "My Tasks", Icon: CheckSquare },
   { href: "/projects", label: "Projects", Icon: FolderKanban },
+  { href: "/trash", label: "Trash", Icon: Trash2 },
 ];
 
 export default function Sidebar({ isAdmin }: { isAdmin: boolean }) {
