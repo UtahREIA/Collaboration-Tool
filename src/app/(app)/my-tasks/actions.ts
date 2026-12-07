@@ -6,6 +6,7 @@ import { currentProfile } from "@/lib/auth";
 import type { Priority, Status } from "@/lib/types";
 import { sendMail } from "@/lib/email";
 import { parseMentions, type MentionablePerson } from "@/lib/mentions";
+import { sanitizeWeekdays, RULES, type Rule } from "@/lib/recurrence";
 
 // Expected failures are RETURNED (thrown messages are replaced by a digest in production builds).
 export type ActionResult = { ok: true } | { error: string };
@@ -219,5 +220,26 @@ async function write(id: string, patch: Record<string, unknown>): Promise<Action
   // RLS filtering a row out returns success with zero rows; surface it.
   if (!data || data.length === 0) return { error: NOT_PERMITTED };
   revalidatePath("/my-tasks");
+  return { ok: true };
+}
+
+export async function setRecurrence(
+  taskId: string,
+  input: { rule: Rule; weekdays: number[]; next_due: string | null },
+): Promise<ActionResult> {
+  const supabase = await createClient();
+  const profile = await currentProfile(supabase);
+  if (!profile) return { error: "You are signed out. Please sign in again." };
+  if (!RULES.includes(input.rule)) return { error: "Invalid repeat option." };
+  if (input.rule !== "none" && !input.next_due) return { error: "Pick the next date for the repeat." };
+  const row = {
+    task_id: taskId,
+    rule: input.rule,
+    weekdays: input.rule === "weekly" ? sanitizeWeekdays(input.weekdays) : null,
+    next_due: input.rule === "none" ? null : input.next_due,
+  };
+  const { error } = await supabase.from("task_recurrence").upsert(row, { onConflict: "task_id" }).select("task_id");
+  if (error) return { error: "Could not save the repeat settings." };
+  revalidatePath(`/my-tasks/${taskId}`);
   return { ok: true };
 }

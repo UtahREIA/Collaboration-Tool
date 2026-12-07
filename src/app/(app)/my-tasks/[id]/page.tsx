@@ -7,6 +7,7 @@ import CommentThread from "@/components/CommentThread";
 import Subtasks from "@/components/Subtasks";
 import Attachments from "@/components/Attachments";
 import { signedDownloadUrl } from "@/app/(app)/attachments/actions";
+import RecurrenceEditor from "@/components/RecurrenceEditor";
 import TaskActivity from "@/components/TaskActivity";
 import type { ActivityRow } from "@/lib/activity";
 import type { SubtaskLite } from "@/lib/subtasks";
@@ -90,12 +91,19 @@ export default async function EditTaskPage({ params }: { params: Promise<{ id: s
       canDelete: profile.role === "admin" || a.uploaded_by === profile.id,
     })),
   );
+  const { data: rec, error: recError } = await supabase
+    .from("task_recurrence")
+    .select("rule, weekdays, next_due")
+    .eq("task_id", id)
+    .maybeSingle();
+  if (recError) throw recError;
   const canDelete = profile.role === "admin" || (data as Task).created_by === profile.id;
   return (
     <>
       <TaskDialog task={data as Task} people={people} projects={projects} defaultAssigneeId={profile.id} canDelete={canDelete} />
       <Subtasks parentId={id} parentProjectId={(data as Task).project_id} subtasks={(subs ?? []) as SubtaskLite[]} />
       <Attachments taskId={id} items={attachments} />
+      <RecurrenceEditor taskId={id} current={rec ?? null} />
       <CommentThread taskId={id} comments={comments} />
       <TaskActivity rows={activity ?? []} />
     </>
