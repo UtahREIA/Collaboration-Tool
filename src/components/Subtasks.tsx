@@ -49,10 +49,10 @@ export default function Subtasks({
   }
 
   return (
-    <section aria-labelledby="subtasks-heading" className="mt-6 max-w-lg rounded border dark:border-slate-700 p-4">
+    <section aria-labelledby="subtasks-heading" className="card mt-6 max-w-lg p-4">
       <div className="flex items-center gap-2">
         <h2 id="subtasks-heading" className="text-lg font-semibold">Subtasks</h2>
-        <span className="rounded bg-slate-100 dark:bg-slate-700 px-2 py-0.5 text-xs text-slate-700 dark:text-slate-200" aria-label={`${done} of ${total} done`}>
+        <span className="rounded-full bg-indigo-50 dark:bg-indigo-950 px-2 py-0.5 text-xs text-indigo-700 dark:text-indigo-300" aria-label={`${done} of ${total} done`}>
           {done}/{total}
         </span>
       </div>
@@ -71,7 +71,7 @@ export default function Subtasks({
                   onChange={(e) => run(() => setStatus(s.id, e.target.checked ? "done" : "todo"))}
                   aria-label={`Mark "${s.title}" ${isDone ? "not done" : "done"}`}
                 />
-                <Link href={`/my-tasks/${s.id}`} className={`hover:underline ${isDone ? "text-slate-500 dark:text-slate-400 line-through" : ""}`}>
+                <Link href={`/my-tasks/${s.id}`} className={`link ${isDone ? "text-slate-500 dark:text-slate-400 line-through" : ""}`}>
                   {s.title}
                 </Link>
                 {s.due_date && <span className="ml-auto text-xs text-slate-500 dark:text-slate-400">{s.due_date}</span>}
@@ -86,9 +86,9 @@ export default function Subtasks({
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Add a subtask"
           aria-label="New subtask title"
-          className="min-w-0 flex-1 rounded border border-slate-300 px-2 py-1 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400 text-sm"
+          className="input min-w-0 flex-1 text-sm"
         />
-        <button type="submit" disabled={pending || !title.trim()} className="rounded bg-slate-900 dark:bg-slate-200 px-3 py-1 text-sm text-white dark:text-slate-900 disabled:opacity-50">
+        <button type="submit" disabled={pending || !title.trim()} className="btn-primary">
           Add
         </button>
       </form>

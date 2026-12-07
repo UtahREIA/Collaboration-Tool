@@ -27,9 +27,9 @@ export default function NewProjectForm() {
     <form onSubmit={onSubmit} className="mt-4 flex items-end gap-2">
       <label className="text-sm font-medium">
         Project name
-        <input name="name" required className="mt-1 block rounded border border-slate-300 px-2 py-1 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-100 dark:placeholder-slate-400" />
+        <input name="name" required className="input mt-1" />
       </label>
-      <button type="submit" disabled={pending} className="rounded bg-slate-900 dark:bg-slate-200 px-3 py-1 text-white dark:text-slate-900">Create project</button>
+      <button type="submit" disabled={pending} className="btn-primary">Create project</button>
       {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
     </form>
   );

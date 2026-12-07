@@ -37,7 +37,7 @@ export default async function HomePage() {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {stats.map((s) => (
-          <div key={s.label} className="rounded border dark:border-slate-700 p-4">
+          <div key={s.label} className="card p-4">
             <div className={`text-2xl font-semibold ${s.alert ? "text-red-600 dark:text-red-400" : ""}`}>{s.count}</div>
             <div className="text-sm text-gray-600 dark:text-slate-300">{s.label}</div>
           </div>
@@ -47,15 +47,15 @@ export default async function HomePage() {
       <section>
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-medium">Coming up</h2>
-          <Link href="/my-tasks" className="text-sm hover:underline">View all</Link>
+          <Link href="/my-tasks" className="link text-sm">View all</Link>
         </div>
         {list.length === 0 ? (
           <p className="mt-2 text-sm text-gray-600 dark:text-slate-300">You&apos;re all caught up.</p>
         ) : (
-          <ul className="mt-2 divide-y dark:divide-slate-700 rounded border dark:border-slate-700">
+          <ul className="mt-2 card divide-y divide-slate-200 dark:divide-slate-700">
             {list.map((t) => (
               <li key={t.id}>
-                <Link href={`/my-tasks/${t.id}`} className="flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-slate-700">
+                <Link href={`/my-tasks/${t.id}`} className="flex items-center justify-between px-3 py-2 text-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-700">
                   <span>{t.title}</span>
                   <span className={t.due_date && t.due_date < todayISO ? "text-red-600 dark:text-red-400" : "text-gray-600 dark:text-slate-300"}>{t.due_date}</span>
                 </Link>
