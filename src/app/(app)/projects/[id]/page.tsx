@@ -5,6 +5,7 @@ import { currentProfile } from "@/lib/auth";
 import AddProjectTask from "@/components/AddProjectTask";
 import BoardColumn from "@/components/BoardColumn";
 import { STATUS_OPTIONS } from "@/lib/status";
+import ProjectDangerZone from "@/components/ProjectDangerZone";
 import TaskRow from "@/components/TaskRow";
 import ViewToggle from "@/components/ViewToggle";
 import type { Project, Task } from "@/lib/types";
@@ -38,7 +39,8 @@ export default async function ProjectPage({
   const assignees: Record<string, { name: string; avatar_url: string | null }> = Object.fromEntries(
     (peopleRes.data ?? []).map((p) => [p.id, { name: p.full_name || p.email, avatar_url: p.avatar_url }]),
   );
-  const basePath = `/projects/${(project as Project).id}`;
+  const canDelete = profile.role === "admin" || (project as Project).owner_id === profile.id;
+  const basePath =`/projects/${(project as Project).id}`;
 
   return (
     <div>
@@ -68,6 +70,7 @@ export default async function ProjectPage({
           ))}
         </ul>
       )}
+      {canDelete && <ProjectDangerZone projectId={id} />}
     </div>
   );
 }
