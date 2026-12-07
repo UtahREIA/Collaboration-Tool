@@ -38,6 +38,7 @@ export async function confirmAttachment(input: {
   const supabase = await createClient();
   const profile = await currentProfile(supabase);
   if (!profile || profile.active === false) return { error: "You are signed out." };
+  if (!input.path.startsWith(input.taskId + "/")) return { error: "Invalid attachment path." };
   const { data, error } = await supabase
     .from("task_attachments")
     .insert({
@@ -76,6 +77,13 @@ export async function signedDownloadUrl(path: string): Promise<string | null> {
   const supabase = await createClient();
   const profile = await currentProfile(supabase);
   if (!profile || profile.active === false) return null;
+  const { data: row } = await supabase
+    .from("task_attachments")
+    .select("id")
+    .eq("path", path)
+    .limit(1)
+    .maybeSingle();
+  if (!row) return null;
   const { data } = await createAdminClient().storage.from("attachments").createSignedUrl(path, 3600);
   return data?.signedUrl ?? null;
 }
