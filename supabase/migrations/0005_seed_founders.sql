@@ -3,5 +3,5 @@
 -- (invites go to personal emails). Lives in a migration so it deploys to production.
 -- Idempotent and self-healing: re-running keeps it admin without duplicating.
 insert into public.profiles (full_name, email, role) values
-  ('David', 'info@utahreia.org', 'admin')
+  ('Utah REIA', 'info@utahreia.org', 'admin')
 on conflict (email) do update set role = 'admin', full_name = excluded.full_name;
