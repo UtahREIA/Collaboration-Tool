@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Collaboration Tool",
-  description: "Internal team task and project collaboration",
+  title: "Utah REIA Task Manager",
+  description: "Utah REIA team task and project manager",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
