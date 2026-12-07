@@ -60,9 +60,9 @@ export default async function ProjectPage({
           ))}
         </div>
       ) : tasks.length === 0 ? (
-        <p className="mt-6 text-slate-600 dark:text-slate-300">No tasks in this project yet.</p>
+        <p className="mt-6 text-stone-600 dark:text-stone-300">No tasks in this project yet.</p>
       ) : (
-        <ul className="card mt-6 divide-y divide-slate-200 dark:divide-slate-700 px-4">
+        <ul className="card mt-6 divide-y divide-stone-200 dark:divide-stone-700 px-4">
           {tasks.map((t) => (
             <TaskRow key={t.id} task={t} assignees={assignees} />
           ))}

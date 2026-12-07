@@ -14,17 +14,17 @@ export default function TaskRow({ task, assignees }: { task: Task; assignees?: A
   const todayISO = new Date().toISOString().slice(0, 10);
   const overdue = !!task.due_date && !done && task.due_date < todayISO;
   return (
-    <li className="flex items-center gap-3 rounded-md border-b border-slate-200 px-2 py-3 last:border-b-0 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
+    <li className="flex items-center gap-3 rounded-md border-b border-stone-200 px-2 py-3 last:border-b-0 hover:bg-stone-50 dark:border-stone-700 dark:hover:bg-stone-800">
       <TaskCheckbox taskId={task.id} status={task.status} />
       <Link
         href={`/my-tasks/${task.id}`}
-        className={`link flex-1 font-medium ${done ? "text-slate-500 line-through dark:text-slate-400" : ""}`}
+        className={`link flex-1 font-medium ${done ? "text-stone-500 line-through dark:text-stone-400" : ""}`}
       >
         {task.title}
       </Link>
       <PriorityBadge priority={task.priority} />
       {assignees && (
-        <span className="flex w-36 items-center gap-1 text-sm text-slate-600 dark:text-slate-300">
+        <span className="flex w-36 items-center gap-1 text-sm text-stone-600 dark:text-stone-300">
           {task.assignee_id ? (
             <>
               <Avatar url={a?.avatar_url} name={a?.name} size={24} />
@@ -39,12 +39,12 @@ export default function TaskRow({ task, assignees }: { task: Task; assignees?: A
         className={`rounded-full px-2 py-0.5 text-xs ${
           overdue
             ? "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300"
-            : "text-slate-600 dark:text-slate-300"
+            : "text-stone-600 dark:text-stone-300"
         }`}
       >
         {task.due_date ? `Due ${task.due_date}` : "No due date"}
       </span>
-      <span className="w-24 text-sm text-slate-600 dark:text-slate-300">{STATUS_LABEL[task.status]}</span>
+      <span className="w-24 text-sm text-stone-600 dark:text-stone-300">{STATUS_LABEL[task.status]}</span>
     </li>
   );
 }

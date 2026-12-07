@@ -22,7 +22,7 @@ export function LocalTime({ iso }: { iso: string }) {
     setText(new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }));
   }, [iso]);
   return (
-    <time dateTime={iso} className="font-normal text-slate-500 dark:text-slate-400">
+    <time dateTime={iso} className="font-normal text-stone-500 dark:text-stone-400">
       {text}
     </time>
   );
@@ -56,7 +56,7 @@ export default function CommentThread({ taskId, comments }: { taskId: string; co
     <section aria-labelledby="comments-heading" className="card mt-6 max-w-lg p-4">
       <h2 id="comments-heading" className="text-lg font-semibold">Comments</h2>
       {comments.length === 0 ? (
-        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">No comments yet.</p>
+        <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">No comments yet.</p>
       ) : (
         <ul className="mt-2 space-y-3">
           {comments.map((c) => (
@@ -83,7 +83,7 @@ export default function CommentThread({ taskId, comments }: { taskId: string; co
             className="input mt-1"
           />
         </label>
-        <p className="text-xs text-slate-500 dark:text-slate-400">Mention a teammate with @firstname.</p>
+        <p className="text-xs text-stone-500 dark:text-stone-400">Mention a teammate with @firstname.</p>
         {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
         <button type="submit" disabled={pending || !body.trim()} className="btn-primary">
           Post comment

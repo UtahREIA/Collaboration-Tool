@@ -38,7 +38,7 @@ function SignupForm() {
   return (
     <main className="card mx-auto mt-24 max-w-sm p-6">
       <h1 className="mb-4 text-2xl font-semibold">Sign up</h1>
-      <p className="mb-4 text-sm text-gray-600 dark:text-slate-300">Use your @utahreia.org email, or the address you were invited with.</p>
+      <p className="mb-4 text-sm text-gray-600 dark:text-stone-300">Use your @utahreia.org email, or the address you were invited with.</p>
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
         <input type="text" placeholder="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} className="input" />
         <input type="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="input" />
