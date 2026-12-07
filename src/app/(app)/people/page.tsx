@@ -5,7 +5,7 @@ import { InviteForm, PersonControls, InviteRowControls } from "./controls";
 export default async function PeoplePage() {
   const supabase = await createClient();
   const me = await currentProfile(supabase);
-  if (!me || me.role !== "admin") {
+  if (!me || me.role !== "admin" || !me.active) {
     return <p className="text-sm text-gray-600">Admins only.</p>;
   }
 

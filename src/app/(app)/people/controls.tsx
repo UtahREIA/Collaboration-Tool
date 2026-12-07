@@ -9,9 +9,13 @@ function useRun() {
   function run(fn: () => Promise<ActionResult>, okText?: string) {
     setMsg(null);
     start(async () => {
-      const r = await fn();
-      if ("error" in r) setMsg({ kind: "error", text: r.error });
-      else if (okText) setMsg({ kind: "ok", text: okText });
+      try {
+        const r = await fn();
+        if ("error" in r) setMsg({ kind: "error", text: r.error });
+        else if (okText) setMsg({ kind: "ok", text: okText });
+      } catch {
+        setMsg({ kind: "error", text: "Something went wrong. Please try again." });
+      }
     });
   }
   return { pending, msg, run };
