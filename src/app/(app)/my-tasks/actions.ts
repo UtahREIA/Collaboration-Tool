@@ -151,6 +151,7 @@ async function notifyMentions(
     const who = profile.full_name || profile.email;
     const snippet = text.slice(0, 200);
     for (const p of mentioned) {
+      try { await supabase.rpc("notify_user", { p_recipient: p.id, p_type: "mentioned", p_task: taskId, p_body: snippet }); } catch { /* ignore */ }
       if (!p.email) continue;
       try {
         await sendMail({
