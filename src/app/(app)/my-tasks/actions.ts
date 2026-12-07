@@ -130,6 +130,49 @@ export async function addComment(taskId: string, body: string): Promise<ActionRe
   return { ok: true };
 }
 
+export async function editComment(taskId: string, id: string, body: string): Promise<ActionResult> {
+  const text = (body ?? "").trim();
+  if (!text) return { error: "Comment can't be empty." };
+  const supabase = await createClient();
+  const profile = await currentProfile(supabase);
+  if (!profile) return { error: "You are signed out. Please sign in again." };
+  const { data, error } = await supabase.from("task_comments").update({ body: text }).eq("id", id).select("id");
+  if (error || !data || data.length === 0) return { error: "Couldn't update the comment." };
+  revalidatePath(`/my-tasks/${taskId}`);
+  return { ok: true };
+}
+
+export async function deleteComment(taskId: string, id: string): Promise<ActionResult> {
+  const supabase = await createClient();
+  const profile = await currentProfile(supabase);
+  if (!profile) return { error: "You are signed out. Please sign in again." };
+  const { data, error } = await supabase.from("task_comments").delete().eq("id", id).select("id");
+  if (error || !data || data.length === 0) return { error: "Not found or not permitted." };
+  revalidatePath(`/my-tasks/${taskId}`);
+  return { ok: true };
+}
+
+export async function toggleReaction(taskId: string, commentId: string, emoji: string): Promise<ActionResult> {
+  if (typeof emoji !== "string" || !emoji || emoji.length > 8) return { error: "Invalid reaction." };
+  const supabase = await createClient();
+  const profile = await currentProfile(supabase);
+  if (!profile) return { error: "You are signed out. Please sign in again." };
+  const me = profile.id;
+  const { data: existing } = await supabase
+    .from("comment_reactions")
+    .select("id")
+    .eq("comment_id", commentId)
+    .eq("profile_id", me)
+    .eq("emoji", emoji)
+    .maybeSingle();
+  const { error } = existing
+    ? await supabase.from("comment_reactions").delete().eq("id", existing.id)
+    : await supabase.from("comment_reactions").insert({ comment_id: commentId, profile_id: me, emoji });
+  if (error) return { error: "Couldn't update the reaction." };
+  revalidatePath(`/my-tasks/${taskId}`);
+  return { ok: true };
+}
+
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 

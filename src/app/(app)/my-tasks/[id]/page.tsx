@@ -16,6 +16,7 @@ type CommentRow = {
   id: string;
   body: string;
   created_at: string;
+  author_id: string | null;
   author: { full_name: string | null; email: string; avatar_url: string | null } | null;
 };
 
@@ -30,19 +31,36 @@ export default async function EditTaskPage({ params }: { params: Promise<{ id: s
   const { people, projects } = await loadPickers(supabase, data as Task);
   const { data: rows, error: commentsError } = await supabase
     .from("task_comments")
-    .select("id, body, created_at, author:profiles(full_name, email, avatar_url)")
+    .select("id, body, created_at, author_id, author:profiles(full_name, email, avatar_url)")
     .eq("task_id", id)
     .order("created_at", { ascending: true })
     .returns<CommentRow[]>();
   if (commentsError) throw commentsError;
-  const comments = (rows ?? []).map((c) => ({
-    id: c.id,
-    body: c.body,
-    created_at: c.created_at,
-    author_name: c.author?.full_name || c.author?.email || "Unknown",
-    author_email: c.author?.email ?? null,
-    author_avatar_url: c.author?.avatar_url ?? null,
-  }));
+  const commentIds = (rows ?? []).map((c) => c.id);
+  const { data: reacts, error: reactsError } = commentIds.length
+    ? await supabase.from("comment_reactions").select("comment_id, emoji, profile_id").in("comment_id", commentIds)
+    : { data: [], error: null };
+  if (reactsError) throw reactsError;
+  const comments = (rows ?? []).map((c) => {
+    const byEmoji = new Map<string, { emoji: string; count: number; mine: boolean }>();
+    for (const r of (reacts ?? []).filter((x) => x.comment_id === c.id)) {
+      const cur = byEmoji.get(r.emoji) ?? { emoji: r.emoji, count: 0, mine: false };
+      cur.count += 1;
+      if (r.profile_id === profile.id) cur.mine = true;
+      byEmoji.set(r.emoji, cur);
+    }
+    return {
+      id: c.id,
+      body: c.body,
+      created_at: c.created_at,
+      author_name: c.author?.full_name || c.author?.email || "Unknown",
+      author_email: c.author?.email ?? null,
+      author_avatar_url: c.author?.avatar_url ?? null,
+      author_id: c.author_id ?? undefined,
+      can_edit: profile.role === "admin" || c.author_id === profile.id,
+      reactions: [...byEmoji.values()],
+    };
+  });
   const { data: subs, error: subsError } = await supabase
     .from("tasks")
     .select("id, title, status, due_date")
