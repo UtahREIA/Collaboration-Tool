@@ -86,27 +86,33 @@ const D = (globalThis as { Deno?: { env: { get(k: string): string | undefined };
 if (D && typeof D.serve === "function") {
   (async () => {
     // Dynamic import: Deno-only URL module, never loaded under Node/Vitest.
-    // Specifier held in a variable so tsc (Node resolution) does not try to resolve the URL module.
-    const mod = "https://deno.land/x/denomailer@1.6.0/mod.ts";
-    const { SMTPClient } = (await import(/* @vite-ignore */ mod)) as {
+    // @ts-ignore  Deno remote module; not resolvable by Node tsc
+    const { SMTPClient } = (await import("https://deno.land/x/denomailer@1.6.0/mod.ts")) as {
       SMTPClient: new (o: unknown) => {
         send(m: { from: string; to: string; subject: string; content: string; html: string }): Promise<void>;
         close(): Promise<void>;
       };
     };
-    const host = D.env.get("SMTP_HOST") ?? "smtp.gmail.com";
-    const port = Number(D.env.get("SMTP_PORT") ?? "465");
+    const host = D.env.get("SMTP_HOST") || "smtp.gmail.com";
+    const port = Number(D.env.get("SMTP_PORT") || "465");
     const user = D.env.get("SMTP_USER") ?? "";
     const pass = D.env.get("SMTP_PASS") ?? "";
     const send = async (msg: { from: string; to: string; subject: string; html: string; text: string }) => {
+      if (!user || !pass || !msg.from) throw new Error("SMTP not configured: set SMTP_USER, SMTP_PASS, NOTIFY_FROM");
       // port 465 = implicit TLS; 587 = STARTTLS
       const client = new SMTPClient({
         connection: { hostname: host, port, tls: port === 465, auth: { username: user, password: pass } },
       });
+      let timer: ReturnType<typeof setTimeout>;
+      const timeout = new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error("smtp send timed out")), 15000); });
       try {
-        await client.send({ from: msg.from, to: msg.to, subject: msg.subject, content: msg.text, html: msg.html });
+        await Promise.race([
+          client.send({ from: msg.from, to: msg.to, subject: msg.subject.replace(/[\r\n]+/g, " "), content: msg.text, html: msg.html }),
+          timeout,
+        ]);
       } finally {
-        await client.close();
+        clearTimeout(timer!);
+        try { await client.close(); } catch { /* a failed QUIT must not fail a delivered email */ }
       }
     };
     D.serve((req) =>
@@ -120,5 +126,5 @@ if (D && typeof D.serve === "function") {
         fetch,
       }),
     );
-  })();
+  })().catch((e) => console.error("notify-assignment boot failed:", e instanceof Error ? e.message : String(e)));
 }
