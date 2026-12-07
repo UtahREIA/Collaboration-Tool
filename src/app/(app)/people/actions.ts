@@ -49,7 +49,7 @@ export async function invitePerson(rawEmail: string): Promise<ActionResult> {
     revalidatePath("/people");
   }
 
-  const SEND_FAILED = "Invite saved, but the email couldn't be sent 2014 share the signup link manually.";
+  const SEND_FAILED = "Invite saved, but the email couldn't be sent. Share the signup link manually.";
   const appUrl = (process.env.APP_URL ?? "").trim();
   if (!appUrl) return { error: SEND_FAILED };
   try {
