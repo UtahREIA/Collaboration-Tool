@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Bell, CheckSquare, FolderKanban, Trash2, Users, Settings, BarChart3 } from "lucide-react";
+import { Home, Bell, CheckSquare, FolderKanban, Trash2, Users, Settings, BarChart3, Search } from "lucide-react";
 
 const BASE = [
   { href: "/", label: "Home", Icon: Home },
   { href: "/notifications", label: "Notifications", Icon: Bell },
   { href: "/my-tasks", label: "My Tasks", Icon: CheckSquare },
+  { href: "/search", label: "Search", Icon: Search },
   { href: "/projects", label: "Projects", Icon: FolderKanban },
   { href: "/trash", label: "Trash", Icon: Trash2 },
 ];
