@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Bell, CheckSquare, FolderKanban, Trash2, Users, Settings, BarChart3, Search } from "lucide-react";
+import { Home, Bell, CheckSquare, FolderKanban, Trash2, Users, Settings, BarChart3, Search, CalendarDays } from "lucide-react";
 
 const BASE = [
   { href: "/", label: "Home", Icon: Home },
@@ -10,6 +10,7 @@ const BASE = [
   { href: "/my-tasks", label: "My Tasks", Icon: CheckSquare },
   { href: "/search", label: "Search", Icon: Search },
   { href: "/projects", label: "Projects", Icon: FolderKanban },
+  { href: "/calendar", label: "Calendar", Icon: CalendarDays },
   { href: "/trash", label: "Trash", Icon: Trash2 },
 ];
 
