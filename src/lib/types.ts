@@ -11,6 +11,10 @@ export type Profile = {
   role: Role;
   active: boolean;
   created_at: string;
+  avatar_url: string | null;
+  pronouns: string | null;
+  job_title: string | null;
+  about: string | null;
 };
 
 export type Invite = {

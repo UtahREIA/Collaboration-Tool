@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { currentProfile } from "@/lib/auth";
+import Avatar from "@/components/Avatar";
 import { InviteForm, PersonControls, InviteRowControls } from "./controls";
 
 export default async function PeoplePage() {
@@ -10,7 +11,7 @@ export default async function PeoplePage() {
   }
 
   const [{ data: people }, { data: invites }] = await Promise.all([
-    supabase.from("people").select("id, full_name, email, role, active").order("full_name"),
+    supabase.from("people").select("id, full_name, email, role, active, avatar_url").order("full_name"),
     supabase.from("invites").select("email, created_at").order("created_at", { ascending: false }),
   ]);
   const known = new Set((people ?? []).map((p) => (p.email ?? "").toLowerCase()));
@@ -30,9 +31,12 @@ export default async function PeoplePage() {
         <ul className="divide-y rounded border">
           {(people ?? []).map((p) => (
             <li key={p.id} className="flex items-center justify-between gap-4 p-3 text-sm">
-              <div>
+              <div className="flex items-center gap-3">
+                <Avatar url={p.avatar_url} name={p.full_name} email={p.email} size={32} />
+                <div>
                 <div className="font-medium">{p.full_name}{p.id === me.id && " (you)"}</div>
                 <div className="text-gray-600">{p.email} · {p.role} · {p.active ? "active" : "inactive"}</div>
+                </div>
               </div>
               <PersonControls id={p.id} role={p.role} active={p.active} isSelf={p.id === me.id} />
             </li>

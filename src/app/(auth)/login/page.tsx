@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import PasswordField from "@/components/PasswordField";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -28,7 +29,7 @@ export default function LoginPage() {
       <h1 className="mb-4 text-2xl font-semibold">Log in</h1>
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
         <input type="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="rounded border p-2" />
-        <input type="password" required placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} className="rounded border p-2" />
+        <PasswordField value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" required autoComplete="current-password" />
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         <button type="submit" disabled={busy} className="rounded bg-black p-2 text-white disabled:opacity-50">Log in</button>
       </form>
