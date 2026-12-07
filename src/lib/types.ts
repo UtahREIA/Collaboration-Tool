@@ -29,6 +29,7 @@ export type Project = {
   description: string | null;
   owner_id: string | null;
   archived: boolean;
+  archived_at: string | null;
   created_at: string;
 };
 
@@ -46,6 +47,7 @@ export type Task = {
   created_at: string;
   completed_at: string | null;
   archived: boolean;
+  archived_at: string | null;
 };
 
 export type TaskComment = {

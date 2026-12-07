@@ -17,7 +17,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         />
       </head>
-      <body className="bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100">{children}</body>
+      <body className="bg-stone-50 text-stone-900 dark:bg-stone-900 dark:text-stone-100">{children}</body>
     </html>
   );
 }

@@ -52,9 +52,9 @@ export default async function HomePage() {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {stats.map(({ label, count, alert, Icon }) => (
           <div key={label} className="card p-4">
-            <Icon size={20} className={alert ? "text-red-600 dark:text-red-400" : "text-teal-600 dark:text-teal-400"} />
+            <Icon size={20} className={alert ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400"} />
             <div className={`mt-2 text-2xl font-semibold ${alert ? "text-red-600 dark:text-red-400" : ""}`}>{count}</div>
-            <div className="text-sm text-slate-600 dark:text-slate-300">{label}</div>
+            <div className="text-sm text-stone-600 dark:text-stone-300">{label}</div>
           </div>
         ))}
       </div>
@@ -65,8 +65,8 @@ export default async function HomePage() {
           <Link href="/my-tasks" className="link text-sm">View all</Link>
         </div>
         {list.length === 0 ? (
-          <div className="card mt-2 flex flex-col items-center gap-2 p-8 text-center text-slate-600 dark:text-slate-300">
-            <CheckCircle2 size={32} className="text-teal-600 dark:text-teal-400" />
+          <div className="card mt-2 flex flex-col items-center gap-2 p-8 text-center text-stone-600 dark:text-stone-300">
+            <CheckCircle2 size={32} className="text-amber-600 dark:text-amber-400" />
             <p>You&apos;re all caught up.</p>
           </div>
         ) : (

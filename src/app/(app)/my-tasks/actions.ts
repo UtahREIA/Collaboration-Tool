@@ -87,8 +87,34 @@ export async function setStatus(id: string, status: Status): Promise<ActionResul
   return updateTask(id, { status });
 }
 
+export async function trashTask(id: string): Promise<ActionResult> {
+  return rpcTask("trash_task", id);
+}
+
+export async function restoreTask(id: string): Promise<ActionResult> {
+  return rpcTask("restore_task", id);
+}
+
+export async function destroyTask(id: string): Promise<ActionResult> {
+  return rpcTask("destroy_task", id);
+}
+
+// Existing Archive button: now moves the task to Trash (stamps archived_at).
 export async function archiveTask(id: string): Promise<ActionResult> {
-  return write(id, { archived: true });
+  return trashTask(id);
+}
+
+// Permission-checked SECURITY DEFINER RPCs; called with the user-session client so auth.uid() is set.
+async function rpcTask(fn: "trash_task" | "restore_task" | "destroy_task", id: string): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc(fn, { p_id: id });
+  if (error) {
+    const msg = { trash_task: "delete", restore_task: "restore", destroy_task: "permanently delete" }[fn];
+    return { error: `Couldn't ${msg} the task.` };
+  }
+  revalidatePath("/my-tasks");
+  revalidatePath("/trash");
+  return { ok: true };
 }
 
 export async function addComment(taskId: string, body: string): Promise<ActionResult> {
@@ -125,6 +151,7 @@ async function notifyMentions(
     const who = profile.full_name || profile.email;
     const snippet = text.slice(0, 200);
     for (const p of mentioned) {
+      try { await supabase.rpc("notify_user", { p_recipient: p.id, p_type: "mentioned", p_task: taskId, p_body: snippet }); } catch { /* ignore */ }
       if (!p.email) continue;
       try {
         await sendMail({

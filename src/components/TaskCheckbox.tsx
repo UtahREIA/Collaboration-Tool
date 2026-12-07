@@ -26,9 +26,9 @@ export default function TaskCheckbox({ taskId, status, size = 20 }: { taskId: st
       disabled={pending}
       aria-pressed={done}
       aria-label={done ? "Mark as not done" : "Mark as done"}
-      className="shrink-0 text-slate-400 transition-colors hover:text-teal-600 disabled:opacity-50 dark:text-slate-500 dark:hover:text-teal-400"
+      className="shrink-0 text-stone-400 transition-colors hover:text-amber-600 disabled:opacity-50 dark:text-stone-500 dark:hover:text-amber-400"
     >
-      {done ? <CheckCircle2 size={size} className="text-teal-600 dark:text-teal-400" /> : <Circle size={size} />}
+      {done ? <CheckCircle2 size={size} className="text-amber-600 dark:text-amber-400" /> : <Circle size={size} />}
     </button>
   );
 }
