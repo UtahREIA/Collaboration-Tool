@@ -4,6 +4,7 @@ import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import PasswordField from "@/components/PasswordField";
 
 function SignupForm() {
   const router = useRouter();
@@ -41,7 +42,7 @@ function SignupForm() {
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
         <input type="text" placeholder="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} className="rounded border p-2" />
         <input type="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="rounded border p-2" />
-        <input type="password" required minLength={8} placeholder="Password (min 8 chars)" value={password} onChange={(e) => setPassword(e.target.value)} className="rounded border p-2" />
+        <PasswordField value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (min 8 chars)" required minLength={8} autoComplete="new-password" />
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         {notice && <p role="status" className="text-sm text-green-700">{notice}</p>}
         <button type="submit" disabled={busy} className="rounded bg-black p-2 text-white disabled:opacity-50">Sign up</button>
