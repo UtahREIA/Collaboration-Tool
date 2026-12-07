@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { Plus } from "lucide-react";
 import { createProject } from "@/app/(app)/projects/actions";
 
 export default function NewProjectForm() {
@@ -29,7 +30,7 @@ export default function NewProjectForm() {
         Project name
         <input name="name" required className="input mt-1" />
       </label>
-      <button type="submit" disabled={pending} className="btn-primary">Create project</button>
+      <button type="submit" disabled={pending} className="btn-primary inline-flex items-center gap-1"><Plus size={16} />Create project</button>
       {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
     </form>
   );

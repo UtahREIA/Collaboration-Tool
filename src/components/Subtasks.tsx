@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { Plus } from "lucide-react";
 import { createTask, setStatus, type ActionResult } from "@/app/(app)/my-tasks/actions";
 import { progress, type SubtaskLite } from "@/lib/subtasks";
 
@@ -52,7 +53,7 @@ export default function Subtasks({
     <section aria-labelledby="subtasks-heading" className="card mt-6 max-w-lg p-4">
       <div className="flex items-center gap-2">
         <h2 id="subtasks-heading" className="text-lg font-semibold">Subtasks</h2>
-        <span className="rounded-full bg-indigo-50 dark:bg-indigo-950 px-2 py-0.5 text-xs text-indigo-700 dark:text-indigo-300" aria-label={`${done} of ${total} done`}>
+        <span className="rounded-full bg-teal-50 dark:bg-teal-950 px-2 py-0.5 text-xs text-teal-700 dark:text-teal-300" aria-label={`${done} of ${total} done`}>
           {done}/{total}
         </span>
       </div>
@@ -88,8 +89,8 @@ export default function Subtasks({
           aria-label="New subtask title"
           className="input min-w-0 flex-1 text-sm"
         />
-        <button type="submit" disabled={pending || !title.trim()} className="btn-primary">
-          Add
+        <button type="submit" disabled={pending || !title.trim()} className="btn-primary inline-flex items-center gap-1">
+          <Plus size={16} />Add
         </button>
       </form>
       {error && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">{error}</p>}
