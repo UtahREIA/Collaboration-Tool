@@ -26,6 +26,8 @@ export async function GET(req: Request) {
   const t = await admin.from("tasks").delete().eq("archived", true).lt("archived_at", cutoff).select("id");
   const p = await admin.from("projects").delete().eq("archived", true).lt("archived_at", cutoff).select("id");
 
+  if (t.error) console.error("purge tasks failed:", t.error.code);
+  if (p.error) console.error("purge projects failed:", p.error.code);
   if (t.error && p.error) {
     return new Response("Purge failed", { status: 500 });
   }

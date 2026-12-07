@@ -26,7 +26,7 @@ declare me uuid := public.my_profile_id();
 begin
   if not exists (select 1 from tasks t where t.id = p_id and (public.is_admin() or t.created_by = me))
     then raise exception 'not permitted'; end if;
-  update tasks set archived = true, archived_at = now() where id = p_id;
+  update tasks set archived = true, archived_at = now() where id = p_id and not archived;
 end $$;
 
 create or replace function public.restore_task(p_id uuid) returns void
@@ -35,14 +35,14 @@ declare me uuid := public.my_profile_id();
 begin
   if not exists (select 1 from tasks t where t.id = p_id and (public.is_admin() or t.created_by = me))
     then raise exception 'not permitted'; end if;
-  update tasks set archived = false, archived_at = null where id = p_id;
+  update tasks set archived = false, archived_at = null where id = p_id and archived;
 end $$;
 
 create or replace function public.destroy_task(p_id uuid) returns void
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare me uuid := public.my_profile_id();
 begin
-  if not exists (select 1 from tasks t where t.id = p_id and (public.is_admin() or t.created_by = me))
+  if not exists (select 1 from tasks t where t.id = p_id and t.archived and (public.is_admin() or t.created_by = me))
     then raise exception 'not permitted'; end if;
   delete from tasks where id = p_id;
 end $$;
@@ -53,7 +53,7 @@ declare me uuid := public.my_profile_id();
 begin
   if not exists (select 1 from projects p where p.id = p_id and (public.is_admin() or p.owner_id = me))
     then raise exception 'not permitted'; end if;
-  update projects set archived = true, archived_at = now() where id = p_id;
+  update projects set archived = true, archived_at = now() where id = p_id and not archived;
 end $$;
 
 create or replace function public.restore_project(p_id uuid) returns void
@@ -62,19 +62,33 @@ declare me uuid := public.my_profile_id();
 begin
   if not exists (select 1 from projects p where p.id = p_id and (public.is_admin() or p.owner_id = me))
     then raise exception 'not permitted'; end if;
-  update projects set archived = false, archived_at = null where id = p_id;
+  update projects set archived = false, archived_at = null where id = p_id and archived;
 end $$;
 
 create or replace function public.destroy_project(p_id uuid) returns void
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare me uuid := public.my_profile_id();
 begin
-  if not exists (select 1 from projects p where p.id = p_id and (public.is_admin() or p.owner_id = me))
+  if not exists (select 1 from projects p where p.id = p_id and p.archived and (public.is_admin() or p.owner_id = me))
     then raise exception 'not permitted'; end if;
   delete from projects where id = p_id;  -- tasks.project_id SET NULL detaches its tasks
 end $$;
+
+-- Backfill so rows archived before 0014 (or via direct update) still auto-purge.
+update public.tasks    set archived_at = now() where archived and archived_at is null;
+update public.projects set archived_at = now() where archived and archived_at is null;
 
 revoke all on function public.trash_task(uuid), public.restore_task(uuid), public.destroy_task(uuid),
   public.trash_project(uuid), public.restore_project(uuid), public.destroy_project(uuid) from public, anon;
 grant execute on function public.trash_task(uuid), public.restore_task(uuid), public.destroy_task(uuid),
   public.trash_project(uuid), public.restore_project(uuid), public.destroy_project(uuid) to authenticated;
+
+do $$
+begin
+  if (select confdeltype from pg_constraint where conname = 'task_comments_task_id_fkey')   is distinct from 'c'
+  or (select confdeltype from pg_constraint where conname = 'task_recurrence_task_id_fkey') is distinct from 'c'
+  or (select confdeltype from pg_constraint where conname = 'tasks_parent_task_id_fkey')    is distinct from 'c'
+  or (select confdeltype from pg_constraint where conname = 'tasks_project_id_fkey')         is distinct from 'n'
+  then raise exception 'FK on-delete rules not applied in 0014 (check constraint names: cascade x3, set null x1)';
+  end if;
+end $$;
