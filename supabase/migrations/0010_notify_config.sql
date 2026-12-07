@@ -1,21 +1,22 @@
 -- Notify config in a table. Hosted Supabase forbids setting custom GUCs (app.*) via ALTER DATABASE/ROLE
 -- (permission denied / 42501), so the assignment trigger reads its target + secret from here instead.
+-- Holds a secret (notify_secret). Never grant to anon/authenticated.
 -- Locked down: anon/authenticated have no grants and RLS is on (no policies), so they cannot read it.
 -- The trigger is SECURITY DEFINER owned by the migration role, which also owns this table, so it reads
 -- the table as the owner (owners bypass RLS). service_role (BYPASSRLS) can also manage it.
 -- Populate in the SQL editor:
---   insert into app_config (key, value) values
+--   insert into notify_config (key, value) values
 --     ('notify_url', 'https://<your-app-domain>/api/notify'),
 --     ('notify_secret', '<the same value as the Vercel NOTIFY_SECRET env>')
 --   on conflict (key) do update set value = excluded.value;
-create table if not exists public.app_config (
+create table if not exists public.notify_config (
   key text primary key,
   value text not null
 );
-alter table public.app_config enable row level security;
-revoke all on public.app_config from anon, authenticated;
+alter table public.notify_config enable row level security;
+revoke all on public.notify_config from anon, authenticated;
 
--- Re-create the trigger function: identical to 0007 EXCEPT v_url/v_secret now come from app_config.
+-- Re-create the trigger function: identical to 0007 EXCEPT v_url/v_secret now come from notify_config.
 -- (The existing triggers tasks_notify_assignment_ins/_upd keep working — create-or-replace leaves them.)
 create or replace function public.notify_task_assignment()
 returns trigger
@@ -29,10 +30,14 @@ declare
   v_url text;
   v_secret text;
 begin
-  select value into v_url from public.app_config where key = 'notify_url';
-  v_url := nullif(v_url, '');
-  select value into v_secret from public.app_config where key = 'notify_secret';
-  v_secret := coalesce(v_secret, '');
+  begin
+    select value into v_url from public.notify_config where key = 'notify_url';
+    v_url := nullif(v_url, '');
+    select value into v_secret from public.notify_config where key = 'notify_secret';
+    v_secret := coalesce(v_secret, '');
+  exception when others then
+    v_url := null; v_secret := '';
+  end;
 
   select email into v_email from profiles where id = new.assignee_id;
 
