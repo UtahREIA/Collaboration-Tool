@@ -5,6 +5,7 @@ import { loadPickers } from "@/lib/task-form-data";
 import TaskDialog from "@/components/TaskDialog";
 import CommentThread from "@/components/CommentThread";
 import Subtasks from "@/components/Subtasks";
+import LabelEditor from "@/components/LabelEditor";
 import Attachments from "@/components/Attachments";
 import { signedDownloadUrl } from "@/app/(app)/attachments/actions";
 import RecurrenceEditor from "@/components/RecurrenceEditor";
@@ -97,11 +98,17 @@ export default async function EditTaskPage({ params }: { params: Promise<{ id: s
     .eq("task_id", id)
     .maybeSingle();
   if (recError) throw recError;
+  const { data: allLabels, error: labelsError } = await supabase.from("labels").select("id, name, color").order("name");
+  if (labelsError) throw labelsError;
+  const { data: taskLabelRows, error: taskLabelsError } = await supabase.from("task_labels").select("label_id").eq("task_id", id);
+  if (taskLabelsError) throw taskLabelsError;
+  const selectedLabelIds = (taskLabelRows ?? []).map((r) => r.label_id as string);
   const canDelete = profile.role === "admin" || (data as Task).created_by === profile.id;
   return (
     <>
       <TaskDialog task={data as Task} people={people} projects={projects} defaultAssigneeId={profile.id} canDelete={canDelete} />
       <Subtasks parentId={id} parentProjectId={(data as Task).project_id} subtasks={(subs ?? []) as SubtaskLite[]} />
+      <LabelEditor taskId={id} allLabels={allLabels ?? []} selectedIds={selectedLabelIds} />
       <Attachments taskId={id} items={attachments} />
       <RecurrenceEditor taskId={id} current={rec ?? null} />
       <CommentThread taskId={id} comments={comments} />
