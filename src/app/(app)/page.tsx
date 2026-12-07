@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { currentProfile } from "@/lib/auth";
 import Greeting from "@/components/Greeting";
 import TaskRow from "@/components/TaskRow";
+import { loadLabelsByTask } from "@/lib/taskLabels";
 import { bucketTasks, firstName, type TaskLite } from "@/lib/dashboard";
 import type { Task } from "@/lib/types";
 
@@ -30,6 +31,8 @@ export default async function HomePage() {
     .slice(0, 8)
     .map((t) => byId.get(t.id))
     .filter((t): t is Task => !!t);
+
+  const labelsByTask = await loadLabelsByTask(supabase, list.map((t) => t.id));
 
   const stats = [
     { label: "Overdue", count: b.overdue.length, alert: b.overdue.length > 0, Icon: AlertCircle },
@@ -72,7 +75,7 @@ export default async function HomePage() {
         ) : (
           <ul className="card mt-2 px-2">
             {list.map((t) => (
-              <TaskRow key={t.id} task={t} />
+              <TaskRow key={t.id} task={t} labels={labelsByTask[t.id]} />
             ))}
           </ul>
         )}

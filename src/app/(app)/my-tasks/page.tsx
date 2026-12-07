@@ -5,6 +5,7 @@ import { currentProfile } from "@/lib/auth";
 import { groupByPriority } from "@/lib/priority";
 import { priorityLabel } from "@/components/PriorityBadge";
 import TaskRow from "@/components/TaskRow";
+import { loadLabelsByTask } from "@/lib/taskLabels";
 import type { Task } from "@/lib/types";
 
 export default async function MyTasksPage() {
@@ -21,6 +22,7 @@ export default async function MyTasksPage() {
   if (error) throw error;
 
   const groups = groupByPriority((data ?? []) as Task[]);
+  const labelsByTask = await loadLabelsByTask(supabase, (data ?? []).map((t) => t.id));
 
   return (
     <div>
@@ -41,7 +43,7 @@ export default async function MyTasksPage() {
             </h2>
             <ul className="card mt-2 px-4">
               {g.tasks.map((t) => (
-                <TaskRow key={t.id} task={t} />
+                <TaskRow key={t.id} task={t} labels={labelsByTask[t.id]} />
               ))}
             </ul>
           </section>

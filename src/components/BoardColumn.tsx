@@ -8,10 +8,17 @@ import { STATUS_OPTIONS } from "@/lib/status";
 import type { Status, Task } from "@/lib/types";
 import PriorityBadge from "./PriorityBadge";
 import Avatar from "./Avatar";
+import LabelChips from "./LabelChips";
+import type { Label } from "@/lib/taskLabels";
 
-type Props = { status: Status; tasks: Task[]; assignees: Record<string, { name: string; avatar_url: string | null }> };
+type Props = {
+  status: Status;
+  tasks: Task[];
+  assignees: Record<string, { name: string; avatar_url: string | null }>;
+  labelsByTask?: Record<string, Label[]>;
+};
 
-export default function BoardColumn({ status, tasks, assignees }: Props) {
+export default function BoardColumn({ status, tasks, assignees, labelsByTask }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +45,7 @@ export default function BoardColumn({ status, tasks, assignees }: Props) {
         {tasks.map((t) => (
           <li key={t.id} className="card p-2 transition-shadow hover:shadow-md">
             <Link href={`/my-tasks/${t.id}`} className="link font-medium">{t.title}</Link>
+            <div className="mt-1 empty:hidden"><LabelChips labels={labelsByTask?.[t.id]} /></div>
             <div className="mt-1 flex items-center gap-2 text-sm text-stone-600 dark:text-stone-300">
               <PriorityBadge priority={t.priority} />
               {t.assignee_id ? (
