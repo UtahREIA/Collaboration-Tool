@@ -22,6 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="min-h-screen">
       <header className="flex items-center justify-between border-b px-6 py-3">
         <nav aria-label="Main" className="flex gap-4 text-sm font-medium">
+          <Link href="/" className="hover:underline">Home</Link>
           <Link href="/my-tasks" className="hover:underline">My Tasks</Link>
           <Link href="/projects" className="hover:underline">Projects</Link>
           {isAdmin && <Link href="/people" className="hover:underline">People</Link>}
