@@ -24,6 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Link href="/my-tasks" className="hover:underline">My Tasks</Link>
           <Link href="/projects" className="hover:underline">Projects</Link>
           {isAdmin && <Link href="/people" className="hover:underline">People</Link>}
+          <Link href="/settings" className="hover:underline">Settings</Link>
         </nav>
         <form action={signOut}>
           <button type="submit" className="rounded border px-3 py-1 text-sm hover:bg-gray-100">Sign out</button>
