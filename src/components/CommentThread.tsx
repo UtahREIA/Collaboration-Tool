@@ -3,18 +3,26 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { addComment } from "@/app/(app)/my-tasks/actions";
+import Avatar from "@/components/Avatar";
 
-export type CommentView = { id: string; author_name: string; body: string; created_at: string };
+export type CommentView = {
+  id: string;
+  author_name: string;
+  author_email?: string | null;
+  author_avatar_url?: string | null;
+  body: string;
+  created_at: string;
+};
 
 // Server and first client render emit the ISO string; the viewer's local time is swapped in after mount,
 // so SSR and hydration agree regardless of timezone.
-function LocalTime({ iso }: { iso: string }) {
+export function LocalTime({ iso }: { iso: string }) {
   const [text, setText] = useState(iso);
   useEffect(() => {
     setText(new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }));
   }, [iso]);
   return (
-    <time dateTime={iso} className="font-normal text-slate-500">
+    <time dateTime={iso} className="font-normal text-slate-500 dark:text-slate-400">
       {text}
     </time>
   );
@@ -45,17 +53,20 @@ export default function CommentThread({ taskId, comments }: { taskId: string; co
   }
 
   return (
-    <section aria-labelledby="comments-heading" className="mt-6 max-w-lg rounded border p-4">
+    <section aria-labelledby="comments-heading" className="card mt-6 max-w-lg p-4">
       <h2 id="comments-heading" className="text-lg font-semibold">Comments</h2>
       {comments.length === 0 ? (
-        <p className="mt-2 text-sm text-slate-500">No comments yet.</p>
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">No comments yet.</p>
       ) : (
         <ul className="mt-2 space-y-3">
           {comments.map((c) => (
             <li key={c.id} className="text-sm">
-              <p className="font-medium">
-                {c.author_name}{" "}
-                <LocalTime iso={c.created_at} />
+              <p className="flex items-center gap-2 font-medium">
+                <Avatar url={c.author_avatar_url} name={c.author_name} email={c.author_email} size={24} />
+                <span>
+                  {c.author_name}{" "}
+                  <LocalTime iso={c.created_at} />
+                </span>
               </p>
               <p className="whitespace-pre-wrap">{c.body}</p>
             </li>
@@ -69,11 +80,12 @@ export default function CommentThread({ taskId, comments }: { taskId: string; co
             value={body}
             onChange={(e) => setBody(e.target.value)}
             rows={3}
-            className="mt-1 block w-full rounded border border-slate-300 px-2 py-1"
+            className="input mt-1"
           />
         </label>
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-        <button type="submit" disabled={pending || !body.trim()} className="rounded bg-slate-900 px-3 py-1 text-white disabled:opacity-50">
+        <p className="text-xs text-slate-500 dark:text-slate-400">Mention a teammate with @firstname.</p>
+        {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
+        <button type="submit" disabled={pending || !body.trim()} className="btn-primary">
           Post comment
         </button>
       </form>

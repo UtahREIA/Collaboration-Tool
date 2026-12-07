@@ -16,7 +16,7 @@ type Props = {
   defaultAssigneeId: string;
 };
 
-const field = "mt-1 block w-full rounded border border-slate-300 px-2 py-1";
+const field = "input mt-1";
 
 export default function TaskDialog({ task, people, projects, defaultAssigneeId }: Props) {
   const router = useRouter();
@@ -60,7 +60,7 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId }
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="task-dialog-title" className="max-w-lg rounded border p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="task-dialog-title" className="card max-w-lg p-4">
       <h1 id="task-dialog-title" className="text-xl font-semibold">{task ? "Edit task" : "New task"}</h1>
       <form onSubmit={onSubmit} className="mt-4 space-y-3">
         <label className="block text-sm font-medium">
@@ -109,20 +109,20 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId }
             ))}
           </select>
         </label>
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
         <div className="flex gap-2">
-          <button type="submit" disabled={pending} className="rounded bg-slate-900 px-3 py-1 text-white">Save</button>
+          <button type="submit" disabled={pending} className="btn-primary">Save</button>
           {task && (
             <>
-              <button type="button" disabled={pending} onClick={() => run(() => setStatus(task.id, "done"))} className="rounded border px-3 py-1">
+              <button type="button" disabled={pending} onClick={() => run(() => setStatus(task.id, "done"))} className="btn-secondary">
                 Mark done
               </button>
-              <button type="button" disabled={pending} onClick={() => run(() => archiveTask(task.id))} className="rounded border px-3 py-1">
+              <button type="button" disabled={pending} onClick={() => run(() => archiveTask(task.id))} className="btn-secondary">
                 Archive
               </button>
             </>
           )}
-          <button type="button" onClick={() => router.push("/my-tasks")} className="rounded border px-3 py-1">Cancel</button>
+          <button type="button" onClick={() => router.push("/my-tasks")} className="btn-secondary">Cancel</button>
         </div>
       </form>
     </div>

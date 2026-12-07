@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { currentProfile } from "@/lib/auth";
 import Avatar from "@/components/Avatar";
+import Sidebar from "@/components/Sidebar";
+import ThemeToggle from "@/components/ThemeToggle";
 
 async function signOut() {
   "use server";
@@ -19,25 +21,27 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const isAdmin = profile.role === "admin";
 
   return (
-    <div className="min-h-screen">
-      <header className="flex items-center justify-between border-b px-6 py-3">
-        <nav aria-label="Main" className="flex gap-4 text-sm font-medium">
-          <Link href="/my-tasks" className="hover:underline">My Tasks</Link>
-          <Link href="/projects" className="hover:underline">Projects</Link>
-          {isAdmin && <Link href="/people" className="hover:underline">People</Link>}
-          <Link href="/settings" className="hover:underline">Settings</Link>
-        </nav>
-        <div className="flex items-center gap-4">
-          <Link href="/settings" className="flex items-center gap-2 text-sm hover:underline">
-            <Avatar url={profile.avatar_url} name={profile.full_name} email={profile.email} size={28} />
-            <span>{profile.full_name || profile.email}</span>
-          </Link>
-          <form action={signOut}>
-            <button type="submit" className="rounded border px-3 py-1 text-sm hover:bg-gray-100">Sign out</button>
-          </form>
+    <div className="flex min-h-screen">
+      <aside className="flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+        <div className="flex items-center gap-2 px-4 py-4">
+          <span className="hero-gradient flex h-8 w-8 items-center justify-center rounded-lg font-bold">U</span>
+          <span className="font-semibold">Utah REIA</span>
         </div>
-      </header>
-      <main className="p-6">{children}</main>
+        <Sidebar isAdmin={isAdmin} />
+        <div className="mt-auto border-t border-slate-200 p-3 dark:border-slate-700">
+          <Link href="/settings" className="mb-2 flex items-center gap-2 rounded-md p-2 hover:bg-slate-100 dark:hover:bg-slate-700">
+            <Avatar url={profile.avatar_url} name={profile.full_name} email={profile.email} size={32} />
+            <span className="truncate text-sm font-medium">{profile.full_name || profile.email}</span>
+          </Link>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <form action={signOut} className="flex-1">
+              <button type="submit" className="btn-secondary w-full">Sign out</button>
+            </form>
+          </div>
+        </div>
+      </aside>
+      <main className="flex-1 overflow-x-hidden p-6">{children}</main>
     </div>
   );
 }

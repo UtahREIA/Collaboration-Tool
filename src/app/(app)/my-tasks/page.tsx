@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Plus, ClipboardList } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { currentProfile } from "@/lib/auth";
 import { groupByPriority } from "@/lib/priority";
@@ -25,17 +26,20 @@ export default async function MyTasksPage() {
     <div>
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">My Tasks</h1>
-        <Link href="/my-tasks/new" className="rounded bg-slate-900 px-3 py-1 text-sm text-white">New task</Link>
+        <Link href="/my-tasks/new" className="btn-primary inline-flex items-center gap-1"><Plus size={16} />New task</Link>
       </div>
       {groups.length === 0 ? (
-        <p className="mt-4 text-slate-600">No tasks assigned to you.</p>
+        <div className="card mt-4 flex flex-col items-center gap-2 p-8 text-center text-slate-600 dark:text-slate-300">
+          <ClipboardList size={32} className="text-teal-600 dark:text-teal-400" />
+          <p>No tasks assigned to you.</p>
+        </div>
       ) : (
         groups.map((g) => (
           <section key={g.priority} aria-labelledby={`group-${g.priority}`} className="mt-6">
             <h2 id={`group-${g.priority}`} className="text-lg font-semibold">
               {priorityLabel(g.priority)} priority
             </h2>
-            <ul>
+            <ul className="card mt-2 px-4">
               {g.tasks.map((t) => (
                 <TaskRow key={t.id} task={t} />
               ))}

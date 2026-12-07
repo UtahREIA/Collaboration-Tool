@@ -42,7 +42,7 @@ export default async function ProjectPage({
 
   return (
     <div>
-      <Link href="/projects" className="text-sm text-slate-600 hover:underline">All projects</Link>
+      <Link href="/projects" className="link text-sm">All projects</Link>
       <div className="mt-1 flex items-center justify-between">
         <h1 className="text-2xl font-semibold">{(project as Project).name}</h1>
         <ViewToggle basePath={basePath} view={view} />
@@ -60,9 +60,9 @@ export default async function ProjectPage({
           ))}
         </div>
       ) : tasks.length === 0 ? (
-        <p className="mt-6 text-slate-600">No tasks in this project yet.</p>
+        <p className="mt-6 text-slate-600 dark:text-slate-300">No tasks in this project yet.</p>
       ) : (
-        <ul className="mt-6">
+        <ul className="card mt-6 divide-y divide-slate-200 dark:divide-slate-700 px-4">
           {tasks.map((t) => (
             <TaskRow key={t.id} task={t} assignees={assignees} />
           ))}

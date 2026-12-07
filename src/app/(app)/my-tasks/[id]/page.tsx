@@ -4,13 +4,17 @@ import { currentProfile } from "@/lib/auth";
 import { loadPickers } from "@/lib/task-form-data";
 import TaskDialog from "@/components/TaskDialog";
 import CommentThread from "@/components/CommentThread";
+import Subtasks from "@/components/Subtasks";
+import TaskActivity from "@/components/TaskActivity";
+import type { ActivityRow } from "@/lib/activity";
+import type { SubtaskLite } from "@/lib/subtasks";
 import type { Task } from "@/lib/types";
 
 type CommentRow = {
   id: string;
   body: string;
   created_at: string;
-  author: { full_name: string | null; email: string } | null;
+  author: { full_name: string | null; email: string; avatar_url: string | null } | null;
 };
 
 export default async function EditTaskPage({ params }: { params: Promise<{ id: string }> }) {
@@ -24,7 +28,7 @@ export default async function EditTaskPage({ params }: { params: Promise<{ id: s
   const { people, projects } = await loadPickers(supabase, data as Task);
   const { data: rows, error: commentsError } = await supabase
     .from("task_comments")
-    .select("id, body, created_at, author:profiles(full_name, email)")
+    .select("id, body, created_at, author:profiles(full_name, email, avatar_url)")
     .eq("task_id", id)
     .order("created_at", { ascending: true })
     .returns<CommentRow[]>();
@@ -34,11 +38,29 @@ export default async function EditTaskPage({ params }: { params: Promise<{ id: s
     body: c.body,
     created_at: c.created_at,
     author_name: c.author?.full_name || c.author?.email || "Unknown",
+    author_email: c.author?.email ?? null,
+    author_avatar_url: c.author?.avatar_url ?? null,
   }));
+  const { data: subs, error: subsError } = await supabase
+    .from("tasks")
+    .select("id, title, status, due_date")
+    .eq("parent_task_id", id)
+    .eq("archived", false)
+    .order("created_at", { ascending: true });
+  if (subsError) throw subsError;
+  const { data: activity, error: activityError } = await supabase
+    .from("task_activity")
+    .select("id, action, detail, created_at, actor:profiles(full_name, email, avatar_url)")
+    .eq("task_id", id)
+    .order("created_at", { ascending: false })
+    .returns<ActivityRow[]>();
+  if (activityError) throw activityError;
   return (
     <>
       <TaskDialog task={data as Task} people={people} projects={projects} defaultAssigneeId={profile.id} />
+      <Subtasks parentId={id} parentProjectId={(data as Task).project_id} subtasks={(subs ?? []) as SubtaskLite[]} />
       <CommentThread taskId={id} comments={comments} />
+      <TaskActivity rows={activity ?? []} />
     </>
   );
 }

@@ -1,3 +1,45 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer components {
+  .card {
+    @apply rounded-lg border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md dark:border-slate-700 dark:bg-slate-800;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium text-white
+           bg-teal-600 transition-colors hover:bg-teal-700
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2
+           disabled:opacity-50 dark:bg-teal-500 dark:hover:bg-teal-400 dark:focus-visible:ring-offset-slate-900;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center rounded-md border border-slate-300 px-3 py-1.5 text-sm
+           font-medium text-slate-700 transition-colors hover:bg-slate-100
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2
+           disabled:opacity-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700 dark:focus-visible:ring-offset-slate-900;
+  }
+  .input {
+    @apply block w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-slate-900 shadow-sm
+           transition-colors placeholder:text-slate-400 focus:border-teal-500 focus:outline-none
+           focus:ring-1 focus:ring-teal-500 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 dark:placeholder:text-slate-400;
+  }
+  .nav-tab {
+    @apply rounded-md px-2.5 py-1.5 text-sm font-medium text-slate-600 transition-colors
+           hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white;
+  }
+  .nav-tab-active {
+    @apply bg-teal-50 text-teal-700 dark:bg-teal-950 dark:text-teal-300;
+  }
+  .link {
+    @apply text-teal-600 transition-colors hover:text-teal-700 hover:underline dark:text-teal-400 dark:hover:text-teal-300;
+  }
+  .hero-gradient {
+    @apply bg-gradient-to-r from-teal-500 to-cyan-500 text-white;
+  }
+  .side-item {
+    @apply flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white;
+  }
+  .side-item-active {
+    @apply bg-teal-50 text-teal-700 dark:bg-teal-950 dark:text-teal-300;
+  }
+}

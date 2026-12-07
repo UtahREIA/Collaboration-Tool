@@ -24,14 +24,14 @@ function useRun() {
 
 function Msg({ msg }: { msg: { kind: "error" | "ok"; text: string } | null }) {
   if (!msg) return null;
-  return <p role={msg.kind === "error" ? "alert" : "status"} className={`text-sm ${msg.kind === "error" ? "text-red-600" : "text-green-700"}`}>{msg.text}</p>;
+  return <p role={msg.kind === "error" ? "alert" : "status"} className={`text-sm ${msg.kind === "error" ? "text-red-600 dark:text-red-400" : "text-green-700 dark:text-green-400"}`}>{msg.text}</p>;
 }
 
 export function AvatarSection({ avatarUrl, name }: { avatarUrl: string | null; name: string }) {
   const { pending, msg, run } = useRun();
   const initial = (name.trim()[0] ?? "?").toUpperCase();
   return (
-    <section className="flex flex-col gap-3 rounded border p-4">
+    <section className="card flex flex-col gap-3 p-4">
       <h2 className="font-medium">Headshot</h2>
       <form
         className="flex flex-col gap-3"
@@ -49,14 +49,14 @@ export function AvatarSection({ avatarUrl, name }: { avatarUrl: string | null; n
         <div className="flex items-center gap-4">
           {avatarUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={avatarUrl} alt="Your headshot" className="h-20 w-20 rounded-full border object-cover" />
+            <img src={avatarUrl} alt="Your headshot" className="h-20 w-20 rounded-full border dark:border-slate-700 object-cover" />
           ) : (
-            <div aria-label="No headshot" className="flex h-20 w-20 items-center justify-center rounded-full border bg-gray-100 text-2xl text-gray-500">{initial}</div>
+            <div aria-label="No headshot" className="flex h-20 w-20 items-center justify-center rounded-full border dark:border-slate-700 bg-slate-100 dark:bg-slate-700 text-2xl text-slate-500 dark:text-slate-400">{initial}</div>
           )}
           <input type="file" name="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-label="Headshot file" className="text-sm" />
         </div>
         <div>
-          <button type="submit" disabled={pending} className="rounded bg-black px-3 py-2 text-sm text-white disabled:opacity-50">Upload</button>
+          <button type="submit" disabled={pending} className="btn-primary">Upload</button>
         </div>
         <Msg msg={msg} />
       </form>
@@ -68,7 +68,7 @@ export function ProfileSection({ defaults }: { defaults: { full_name: string; pr
   const [v, setV] = useState(defaults);
   const { pending, msg, run } = useRun();
   return (
-    <section className="flex flex-col gap-3 rounded border p-4">
+    <section className="card flex flex-col gap-3 p-4">
       <h2 className="font-medium">Profile</h2>
       <form
         className="flex flex-col gap-3"
@@ -78,19 +78,19 @@ export function ProfileSection({ defaults }: { defaults: { full_name: string; pr
         }}
       >
         <label className="flex flex-col gap-1 text-sm">Name
-          <input required value={v.full_name} onChange={(e) => setV({ ...v, full_name: e.target.value })} className="rounded border p-2" />
+          <input required value={v.full_name} onChange={(e) => setV({ ...v, full_name: e.target.value })} className="input" />
         </label>
         <label className="flex flex-col gap-1 text-sm">Pronouns
-          <input value={v.pronouns} onChange={(e) => setV({ ...v, pronouns: e.target.value })} className="rounded border p-2" />
+          <input value={v.pronouns} onChange={(e) => setV({ ...v, pronouns: e.target.value })} className="input" />
         </label>
         <label className="flex flex-col gap-1 text-sm">Job title
-          <input value={v.job_title} onChange={(e) => setV({ ...v, job_title: e.target.value })} className="rounded border p-2" />
+          <input value={v.job_title} onChange={(e) => setV({ ...v, job_title: e.target.value })} className="input" />
         </label>
         <label className="flex flex-col gap-1 text-sm">About
-          <textarea rows={4} value={v.about} onChange={(e) => setV({ ...v, about: e.target.value })} className="rounded border p-2" />
+          <textarea rows={4} value={v.about} onChange={(e) => setV({ ...v, about: e.target.value })} className="input" />
         </label>
         <div>
-          <button type="submit" disabled={pending} className="rounded bg-black px-3 py-2 text-sm text-white disabled:opacity-50">Save</button>
+          <button type="submit" disabled={pending} className="btn-primary">Save</button>
         </div>
         <Msg msg={msg} />
       </form>
@@ -103,7 +103,7 @@ export function PasswordSection() {
   const [confirm, setConfirm] = useState("");
   const { pending, msg, run } = useRun();
   return (
-    <section className="flex flex-col gap-3 rounded border p-4">
+    <section className="card flex flex-col gap-3 p-4">
       <h2 className="font-medium">Change password</h2>
       <form
         className="flex flex-col gap-3"
@@ -119,7 +119,7 @@ export function PasswordSection() {
         <PasswordField id="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="New password" required minLength={8} autoComplete="new-password" />
         <PasswordField id="confirm-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="Confirm new password" required minLength={8} autoComplete="new-password" />
         <div>
-          <button type="submit" disabled={pending} className="rounded bg-black px-3 py-2 text-sm text-white disabled:opacity-50">Change password</button>
+          <button type="submit" disabled={pending} className="btn-primary">Change password</button>
         </div>
         <Msg msg={msg} />
       </form>

@@ -37,10 +37,10 @@ export function InviteForm() {
       className="flex flex-col gap-2"
     >
       <div className="flex gap-2">
-        <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Personal email" aria-label="Invite email" className="w-72 rounded border p-2 text-sm" />
-        <button type="submit" disabled={pending} className="rounded bg-black px-3 py-2 text-sm text-white disabled:opacity-50">Invite</button>
+        <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Personal email" aria-label="Invite email" className="input w-72 text-sm" />
+        <button type="submit" disabled={pending} className="btn-primary">Invite</button>
       </div>
-      {msg && <p role={msg.kind === "error" ? "alert" : "status"} className={`text-sm ${msg.kind === "error" ? "text-red-600" : "text-green-700"}`}>{msg.text}</p>}
+      {msg && <p role={msg.kind === "error" ? "alert" : "status"} className={`text-sm ${msg.kind === "error" ? "text-red-600 dark:text-red-400" : "text-green-700 dark:text-green-400"}`}>{msg.text}</p>}
     </form>
   );
 }
@@ -51,15 +51,15 @@ export function PersonControls({ id, role, active, isSelf }: { id: string; role:
     <div className="flex items-center gap-2">
       <button type="button" disabled={isSelf || pending} title={isSelf ? "You can't change your own role" : undefined}
         onClick={() => run(() => setRole(id, role === "admin" ? "member" : "admin"))}
-        className="rounded border px-2 py-1 text-xs hover:bg-gray-100 disabled:opacity-40">
+        className="btn-secondary !px-2 !py-1 text-xs">
         Make {role === "admin" ? "member" : "admin"}
       </button>
       <button type="button" disabled={isSelf || pending} title={isSelf ? "You can't deactivate yourself" : undefined}
         onClick={() => run(() => setActive(id, !active))}
-        className="rounded border px-2 py-1 text-xs hover:bg-gray-100 disabled:opacity-40">
+        className="btn-secondary !px-2 !py-1 text-xs">
         {active ? "Deactivate" : "Reactivate"}
       </button>
-      {msg && <span role="alert" className="text-xs text-red-600">{msg.text}</span>}
+      {msg && <span role="alert" className="text-xs text-red-600 dark:text-red-400">{msg.text}</span>}
     </div>
   );
 }
@@ -68,8 +68,8 @@ export function InviteRowControls({ email }: { email: string }) {
   const { pending, msg, run } = useRun();
   return (
     <div className="flex items-center gap-2">
-      <button type="button" disabled={pending} onClick={() => run(() => cancelInvite(email))} className="rounded border px-2 py-1 text-xs hover:bg-gray-100 disabled:opacity-40">Cancel</button>
-      {msg && <span role="alert" className="text-xs text-red-600">{msg.text}</span>}
+      <button type="button" disabled={pending} onClick={() => run(() => cancelInvite(email))} className="btn-secondary !px-2 !py-1 text-xs">Cancel</button>
+      {msg && <span role="alert" className="text-xs text-red-600 dark:text-red-400">{msg.text}</span>}
     </div>
   );
 }

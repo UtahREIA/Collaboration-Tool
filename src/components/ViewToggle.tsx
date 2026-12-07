@@ -15,7 +15,7 @@ export default function ViewToggle({ basePath, view }: { basePath: string; view:
           key={i.key}
           href={i.key === "list" ? basePath : `${basePath}?view=${i.key}`}
           aria-current={view === i.key ? "page" : undefined}
-          className={`rounded border px-3 py-1 text-sm ${view === i.key ? "bg-slate-900 text-white" : ""}`}
+          className={`${view === i.key ? "btn-primary" : "btn-secondary"}`}
         >
           {i.label}
         </Link>
