@@ -3,12 +3,14 @@ import type { Status, Task } from "@/lib/types";
 import PriorityBadge from "./PriorityBadge";
 import Avatar from "./Avatar";
 import TaskCheckbox from "./TaskCheckbox";
+import LabelChips from "./LabelChips";
+import type { Label } from "@/lib/taskLabels";
 
 const STATUS_LABEL: Record<Status, string> = { todo: "To do", in_progress: "In progress", done: "Done" };
 
 type Assignees = Record<string, { name: string; avatar_url: string | null }>;
 
-export default function TaskRow({ task, assignees }: { task: Task; assignees?: Assignees }) {
+export default function TaskRow({ task, assignees, labels }: { task: Task; assignees?: Assignees; labels?: Label[] }) {
   const a = task.assignee_id ? assignees?.[task.assignee_id] : undefined;
   const done = task.status === "done";
   const todayISO = new Date().toISOString().slice(0, 10);
@@ -16,12 +18,15 @@ export default function TaskRow({ task, assignees }: { task: Task; assignees?: A
   return (
     <li className="flex items-center gap-3 rounded-md border-b border-stone-200 px-2 py-3 last:border-b-0 hover:bg-stone-50 dark:border-stone-700 dark:hover:bg-stone-800">
       <TaskCheckbox taskId={task.id} status={task.status} />
-      <Link
-        href={`/my-tasks/${task.id}`}
-        className={`link flex-1 font-medium ${done ? "text-stone-500 line-through dark:text-stone-400" : ""}`}
-      >
-        {task.title}
-      </Link>
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+        <Link
+          href={`/my-tasks/${task.id}`}
+          className={`link font-medium ${done ? "text-stone-500 line-through dark:text-stone-400" : ""}`}
+        >
+          {task.title}
+        </Link>
+        <LabelChips labels={labels} />
+      </div>
       <PriorityBadge priority={task.priority} />
       {assignees && (
         <span className="flex w-36 items-center gap-1 text-sm text-stone-600 dark:text-stone-300">

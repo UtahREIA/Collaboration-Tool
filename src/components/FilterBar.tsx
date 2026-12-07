@@ -7,13 +7,26 @@ import type { TaskFilters } from "@/lib/taskFilters";
 type Person = { id: string; full_name: string | null; email: string };
 type Project = { id: string; name: string };
 
-export default function FilterBar({ filters, people, projects }: { filters: TaskFilters; people: Person[]; projects: Project[] }) {
+type LabelOpt = { id: string; name: string; color: string };
+
+export default function FilterBar({
+  filters,
+  people,
+  projects,
+  labels,
+}: {
+  filters: TaskFilters;
+  people: Person[];
+  projects: Project[];
+  labels: LabelOpt[];
+}) {
   const router = useRouter();
   const [q, setQ] = useState(filters.q);
   const [status, setStatus] = useState(filters.status);
   const [priority, setPriority] = useState(filters.priority);
   const [assignee, setAssignee] = useState(filters.assignee);
   const [project, setProject] = useState(filters.project);
+  const [label, setLabel] = useState(filters.label);
 
   function apply(e: React.FormEvent) {
     e.preventDefault();
@@ -23,11 +36,12 @@ export default function FilterBar({ filters, people, projects }: { filters: Task
     if (priority) p.set("priority", priority);
     if (assignee) p.set("assignee", assignee);
     if (project) p.set("project", project);
+    if (label) p.set("label", label);
     router.push("/search?" + p.toString());
   }
 
   function clear() {
-    setQ(""); setStatus(""); setPriority(""); setAssignee(""); setProject("");
+    setQ(""); setStatus(""); setPriority(""); setAssignee(""); setProject(""); setLabel("");
     router.push("/search");
   }
 
@@ -70,6 +84,15 @@ export default function FilterBar({ filters, people, projects }: { filters: Task
           <option value="">All</option>
           {projects.map((p) => (
             <option key={p.id} value={p.id}>{p.name}</option>
+          ))}
+        </select>
+      </label>
+      <label className="flex flex-col gap-1 text-sm">
+        Label
+        <select className="input" value={label} onChange={(e) => setLabel(e.target.value)}>
+          <option value="">All</option>
+          {labels.map((l) => (
+            <option key={l.id} value={l.id}>{l.name}</option>
           ))}
         </select>
       </label>

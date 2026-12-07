@@ -8,6 +8,7 @@ import { STATUS_OPTIONS } from "@/lib/status";
 import ProjectDangerZone from "@/components/ProjectDangerZone";
 import TaskRow from "@/components/TaskRow";
 import ViewToggle from "@/components/ViewToggle";
+import { loadLabelsByTask } from "@/lib/taskLabels";
 import type { Project, Task } from "@/lib/types";
 
 export default async function ProjectPage({
@@ -39,6 +40,7 @@ export default async function ProjectPage({
   const assignees: Record<string, { name: string; avatar_url: string | null }> = Object.fromEntries(
     (peopleRes.data ?? []).map((p) => [p.id, { name: p.full_name || p.email, avatar_url: p.avatar_url }]),
   );
+  const labelsByTask = await loadLabelsByTask(supabase, tasks.map((t) => t.id));
   const canDelete = profile.role === "admin" || (project as Project).owner_id === profile.id;
   const basePath =`/projects/${(project as Project).id}`;
 
@@ -58,6 +60,7 @@ export default async function ProjectPage({
               status={o.value}
               tasks={tasks.filter((t) => t.status === o.value)}
               assignees={assignees}
+              labelsByTask={labelsByTask}
             />
           ))}
         </div>
@@ -66,7 +69,7 @@ export default async function ProjectPage({
       ) : (
         <ul className="card mt-6 divide-y divide-stone-200 dark:divide-stone-700 px-4">
           {tasks.map((t) => (
-            <TaskRow key={t.id} task={t} assignees={assignees} />
+            <TaskRow key={t.id} task={t} assignees={assignees} labels={labelsByTask[t.id]} />
           ))}
         </ul>
       )}

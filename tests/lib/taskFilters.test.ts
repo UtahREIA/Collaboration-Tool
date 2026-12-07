@@ -10,8 +10,12 @@ describe("parseTaskFilters", () => {
     expect(f.priority).toBe("high");
   });
   it("ignores invalid values", () => {
-    const f = parseTaskFilters({ status: "bogus", priority: "bogus", assignee: "nope", project: "x" });
-    expect(f).toEqual({ q: "", status: "", priority: "", assignee: "", project: "" });
+    const f = parseTaskFilters({ status: "bogus", priority: "bogus", assignee: "nope", project: "x", label: "y" });
+    expect(f).toEqual({ q: "", status: "", priority: "", assignee: "", project: "", label: "" });
+  });
+  it("accepts a UUID label and rejects a non-UUID", () => {
+    expect(parseTaskFilters({ label: ID }).label).toBe(ID);
+    expect(parseTaskFilters({ label: "nope" }).label).toBe("");
   });
   it("accepts UUID assignee and project", () => {
     const f = parseTaskFilters({ assignee: ID, project: ID });

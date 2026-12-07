@@ -1,4 +1,4 @@
-export type TaskFilters = { q: string; status: string; priority: string; assignee: string; project: string };
+export type TaskFilters = { q: string; status: string; priority: string; assignee: string; project: string; label: string };
 const STATUS = new Set(["todo", "in_progress", "done"]);
 const PRIORITY = new Set(["high", "medium", "low"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -13,5 +13,6 @@ export function parseTaskFilters(sp: Record<string, string | string[] | undefine
     priority: pick("priority", (v) => PRIORITY.has(v)),
     assignee: pick("assignee", (v) => UUID.test(v)),
     project: pick("project", (v) => UUID.test(v)),
+    label: pick("label", (v) => UUID.test(v)),
   };
 }
