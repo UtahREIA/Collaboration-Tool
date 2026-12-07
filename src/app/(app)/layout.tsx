@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { currentProfile } from "@/lib/auth";
 import Avatar from "@/components/Avatar";
+import NavLinks from "@/components/NavLinks";
 import ThemeToggle from "@/components/ThemeToggle";
 
 async function signOut() {
@@ -21,22 +22,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="min-h-screen">
-      <header className="flex items-center justify-between border-b dark:border-slate-700 px-6 py-3">
-        <nav aria-label="Main" className="flex gap-4 text-sm font-medium">
-          <Link href="/" className="hover:underline">Home</Link>
-          <Link href="/my-tasks" className="hover:underline">My Tasks</Link>
-          <Link href="/projects" className="hover:underline">Projects</Link>
-          {isAdmin && <Link href="/people" className="hover:underline">People</Link>}
-          <Link href="/settings" className="hover:underline">Settings</Link>
-        </nav>
+      <header className="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-3 dark:border-slate-700 dark:bg-slate-800">
+        <NavLinks isAdmin={isAdmin} />
         <div className="flex items-center gap-4">
-          <Link href="/settings" className="flex items-center gap-2 text-sm hover:underline">
+          <Link href="/settings" className="flex items-center gap-2 text-sm font-medium text-slate-700 transition-colors hover:text-indigo-600 dark:text-slate-200 dark:hover:text-indigo-300">
             <Avatar url={profile.avatar_url} name={profile.full_name} email={profile.email} size={28} />
             <span>{profile.full_name || profile.email}</span>
           </Link>
           <ThemeToggle />
           <form action={signOut}>
-            <button type="submit" className="rounded border dark:border-slate-700 px-3 py-1 text-sm hover:bg-gray-100 dark:hover:bg-slate-700">Sign out</button>
+            <button type="submit" className="btn-secondary">Sign out</button>
           </form>
         </div>
       </header>

@@ -28,7 +28,7 @@ export default async function PeoplePage() {
 
       <section>
         <h2 className="mb-2 font-medium">Team</h2>
-        <ul className="divide-y dark:divide-slate-700 rounded border dark:border-slate-700">
+        <ul className="card divide-y divide-slate-200 dark:divide-slate-700">
           {(people ?? []).map((p) => (
             <li key={p.id} className="flex items-center justify-between gap-4 p-3 text-sm">
               <div className="flex items-center gap-3">
@@ -47,7 +47,7 @@ export default async function PeoplePage() {
       <section>
         <h2 className="mb-2 font-medium">Pending invites</h2>
         {pending.length === 0 ? <p className="text-sm text-gray-600 dark:text-slate-300">None.</p> : (
-          <ul className="divide-y dark:divide-slate-700 rounded border dark:border-slate-700">
+          <ul className="card divide-y divide-slate-200 dark:divide-slate-700">
             {pending.map((i) => (
               <li key={i.email} className="flex items-center justify-between gap-4 p-3 text-sm">
                 <div>

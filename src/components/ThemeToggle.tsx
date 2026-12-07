@@ -25,7 +25,7 @@ export default function ThemeToggle() {
       type="button"
       aria-label="Toggle dark mode"
       onClick={toggle}
-      className="rounded border dark:border-slate-700 px-2 py-1 hover:bg-gray-100 dark:hover:bg-slate-700"
+      className="btn-secondary !px-2"
     >
       {mounted && isDark ? (
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
