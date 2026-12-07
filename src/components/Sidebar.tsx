@@ -1,0 +1,35 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Home, CheckSquare, FolderKanban, Users, Settings } from "lucide-react";
+
+const BASE = [
+  { href: "/", label: "Home", Icon: Home },
+  { href: "/my-tasks", label: "My Tasks", Icon: CheckSquare },
+  { href: "/projects", label: "Projects", Icon: FolderKanban },
+];
+
+export default function Sidebar({ isAdmin }: { isAdmin: boolean }) {
+  const path = usePathname();
+  const items = [
+    ...BASE,
+    ...(isAdmin ? [{ href: "/people", label: "People", Icon: Users }] : []),
+    { href: "/settings", label: "Settings", Icon: Settings },
+  ];
+  const active = (href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));
+  return (
+    <nav aria-label="Main" className="flex flex-col gap-1 px-2">
+      {items.map(({ href, label, Icon }) => (
+        <Link
+          key={href}
+          href={href}
+          aria-current={active(href) ? "page" : undefined}
+          className={`side-item${active(href) ? " side-item-active" : ""}`}
+        >
+          <Icon size={18} aria-hidden="true" /> {label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
