@@ -1,10 +1,7 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { currentProfile } from "@/lib/auth";
-import Avatar from "@/components/Avatar";
-import Sidebar from "@/components/Sidebar";
-import ThemeToggle from "@/components/ThemeToggle";
+import AppShell from "@/components/AppShell";
 
 async function signOut() {
   "use server";
@@ -21,27 +18,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const isAdmin = profile.role === "admin";
 
   return (
-    <div className="flex min-h-screen">
-      <aside className="flex w-60 shrink-0 flex-col border-r border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-800">
-        <div className="flex items-center gap-2 px-4 py-4">
-          <span className="hero-gradient flex h-8 w-8 items-center justify-center rounded-lg font-bold">U</span>
-          <span className="font-semibold">Utah REIA</span>
-        </div>
-        <Sidebar isAdmin={isAdmin} />
-        <div className="mt-auto border-t border-stone-200 p-3 dark:border-stone-700">
-          <Link href="/settings" className="mb-2 flex items-center gap-2 rounded-md p-2 hover:bg-stone-100 dark:hover:bg-stone-700">
-            <Avatar url={profile.avatar_url} name={profile.full_name} email={profile.email} size={32} />
-            <span className="truncate text-sm font-medium">{profile.full_name || profile.email}</span>
-          </Link>
-          <div className="flex items-center gap-2">
-            <ThemeToggle />
-            <form action={signOut} className="flex-1">
-              <button type="submit" className="btn-secondary w-full">Sign out</button>
-            </form>
-          </div>
-        </div>
-      </aside>
-      <main className="flex-1 overflow-x-hidden p-6">{children}</main>
-    </div>
+    <AppShell
+      isAdmin={isAdmin}
+      profile={{ full_name: profile.full_name, email: profile.email, avatar_url: profile.avatar_url }}
+      signOut={signOut}
+    >
+      {children}
+    </AppShell>
   );
 }
