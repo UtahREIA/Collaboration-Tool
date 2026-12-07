@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { currentProfile } from "@/lib/auth";
 import type { Priority, Status } from "@/lib/types";
+import { sendMail } from "@/lib/email";
+import { parseMentions, type MentionablePerson } from "@/lib/mentions";
 
 // Expected failures are RETURNED (thrown messages are replaced by a digest in production builds).
 export type ActionResult = { ok: true } | { error: string };
@@ -98,7 +100,46 @@ export async function addComment(taskId: string, body: string): Promise<ActionRe
   const { error } = await supabase.from("task_comments").insert({ task_id: taskId, author_id: profile.id, body: text });
   if (error) return { error: error.message };
   revalidatePath(`/my-tasks/${taskId}`);
+  await notifyMentions(supabase, taskId, text, profile);
   return { ok: true };
+}
+
+const esc = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+// Best-effort: nothing in here may fail the comment.
+async function notifyMentions(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  taskId: string,
+  text: string,
+  profile: { id: string; full_name?: string | null; email: string },
+): Promise<void> {
+  try {
+    const { data: people, error } = await supabase.from("people").select("id, full_name, email").eq("active", true);
+    if (error || !people) return;
+    const mentioned = parseMentions(text, people as MentionablePerson[]).filter((p) => p.id !== profile.id);
+    if (mentioned.length === 0) return;
+    const { data: task } = await supabase.from("tasks").select("title").eq("id", taskId).maybeSingle();
+    const taskTitle = task?.title ?? "a task";
+    const link = `${(process.env.APP_URL ?? "").replace(/\/$/, "")}/my-tasks/${taskId}`;
+    const who = profile.full_name || profile.email;
+    const snippet = text.slice(0, 200);
+    for (const p of mentioned) {
+      if (!p.email) continue;
+      try {
+        await sendMail({
+          to: p.email,
+          subject: `${who} mentioned you on "${taskTitle}"`,
+          text: `${who} mentioned you in a comment on "${taskTitle}":\n\n${snippet}\n\n${link}`,
+          html: `<p>${esc(who)} mentioned you in a comment on "${esc(taskTitle)}":</p><blockquote>${esc(snippet)}</blockquote><p><a href="${esc(link)}">${esc(link)}</a></p>`,
+        });
+      } catch {
+        // ignore send failure
+      }
+    }
+  } catch {
+    // ignore: mentions never fail the comment
+  }
 }
 
 async function write(id: string, patch: Record<string, unknown>): Promise<ActionResult> {
