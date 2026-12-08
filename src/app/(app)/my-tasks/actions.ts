@@ -25,32 +25,64 @@ export type TaskInput = {
 export type TaskPatch = Partial<TaskInput>;
 
 const NOT_PERMITTED = "Task not found or you don't have permission to change it.";
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function cleanTitle(title: string | undefined): string | null {
   const t = (title ?? "").trim();
   return t || null;
 }
 
-export async function createTask(input: TaskInput): Promise<ActionResult> {
+// Optional extras applied only when creating a task from the New Task form:
+// label links and subtasks (child tasks). Both attach to the new task's id.
+export type CreateExtras = { labelIds?: string[]; subtasks?: string[] };
+
+export async function createTask(input: TaskInput, extras?: CreateExtras): Promise<ActionResult> {
   const title = cleanTitle(input.title);
   if (!title) return { error: "Title is required." };
   const supabase = await createClient();
   const profile = await currentProfile(supabase);
   if (!profile) return { error: "You are signed out. Please sign in again." };
   const status = input.status ?? "todo";
-  const { error } = await supabase.from("tasks").insert({
-    title,
-    description: input.description || null,
-    assignee_id: input.assignee_id ?? null,
-    project_id: input.project_id ?? null,
-    priority: input.priority ?? "medium",
-    status,
-    completed_at: status === "done" ? new Date().toISOString() : null,
-    due_date: input.due_date || null,
-    created_by: profile.id,
-    parent_task_id: input.parent_task_id ?? null,
-  });
-  if (error) return { error: error.message };
+  const { data: created, error } = await supabase
+    .from("tasks")
+    .insert({
+      title,
+      description: input.description || null,
+      assignee_id: input.assignee_id ?? null,
+      project_id: input.project_id ?? null,
+      priority: input.priority ?? "medium",
+      status,
+      completed_at: status === "done" ? new Date().toISOString() : null,
+      due_date: input.due_date || null,
+      created_by: profile.id,
+      parent_task_id: input.parent_task_id ?? null,
+    })
+    .select("id")
+    .single();
+  if (error || !created) return { error: error?.message ?? "Could not create the task." };
+
+  // Best-effort enrichment: the task already exists, so a failure here must not
+  // fail creation. The user can adjust labels/subtasks on the task's page.
+  const newId = created.id as string;
+  const labelIds = Array.from(new Set((extras?.labelIds ?? []).filter((id) => UUID_RE.test(id))));
+  if (labelIds.length > 0) {
+    await supabase.from("task_labels").insert(labelIds.map((label_id) => ({ task_id: newId, label_id })));
+  }
+  const subs = (extras?.subtasks ?? []).map((t) => (t ?? "").trim()).filter(Boolean).slice(0, 50);
+  if (subs.length > 0) {
+    await supabase.from("tasks").insert(
+      subs.map((t) => ({
+        title: t,
+        status: "todo",
+        priority: "medium",
+        completed_at: null,
+        created_by: profile.id,
+        parent_task_id: newId,
+        project_id: input.project_id ?? null,
+      })),
+    );
+  }
+
   revalidatePath("/my-tasks");
   if (input.parent_task_id) revalidatePath(`/my-tasks/${input.parent_task_id}`);
   return { ok: true };
