@@ -8,5 +8,13 @@ export default async function NewTaskPage() {
   const profile = await currentProfile(supabase);
   if (!profile) return null;
   const { people, projects } = await loadPickers(supabase);
-  return <TaskDialog people={people} projects={projects} defaultAssigneeId={profile.id} />;
+  const { data: allLabels } = await supabase.from("labels").select("id, name, color").order("name");
+  return (
+    <TaskDialog
+      people={people}
+      projects={projects}
+      defaultAssigneeId={profile.id}
+      allLabels={allLabels ?? []}
+    />
+  );
 }

@@ -8,6 +8,7 @@ import type { Priority, Status, Task } from "@/lib/types";
 
 export type PersonOption = { id: string; full_name: string | null; email: string };
 export type ProjectOption = { id: string; name: string };
+export type LabelOption = { id: string; name: string; color: string };
 
 type Props = {
   task?: Task; // present = edit mode
@@ -15,14 +16,34 @@ type Props = {
   projects: ProjectOption[];
   defaultAssigneeId: string;
   canDelete?: boolean;
+  allLabels?: LabelOption[]; // create mode only: inline label picker
 };
 
 const field = "input mt-1";
 
-export default function TaskDialog({ task, people, projects, defaultAssigneeId, canDelete }: Props) {
+export default function TaskDialog({ task, people, projects, defaultAssigneeId, canDelete, allLabels }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  // Create-mode only: labels to link and subtasks to create with the new task.
+  const [selectedLabels, setSelectedLabels] = useState<Set<string>>(new Set());
+  const [subtasks, setSubtasks] = useState<string[]>([]);
+  const [subtaskDraft, setSubtaskDraft] = useState("");
+
+  function toggleLabel(id: string) {
+    setSelectedLabels((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+  function addSubtask() {
+    const t = subtaskDraft.trim();
+    if (!t) return;
+    setSubtasks((prev) => [...prev, t]);
+    setSubtaskDraft("");
+  }
 
   function run(fn: () => Promise<ActionResult>) {
     setError(null);
@@ -57,7 +78,11 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId, 
       status: f.get("status") as Status,
       due_date: String(f.get("due_date")) || null,
     };
-    run(() => (task ? updateTask(task.id, input) : createTask(input)));
+    run(() =>
+      task
+        ? updateTask(task.id, input)
+        : createTask(input, { labelIds: [...selectedLabels], subtasks }),
+    );
   }
 
   return (
@@ -110,6 +135,75 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId, 
             ))}
           </select>
         </label>
+        {!task && allLabels && allLabels.length > 0 && (
+          <div>
+            <span className="block text-sm font-medium">Labels</span>
+            <div className="mt-1 flex flex-wrap gap-2">
+              {allLabels.map((l) => {
+                const on = selectedLabels.has(l.id);
+                return (
+                  <button
+                    key={l.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggleLabel(l.id)}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                      on ? "" : "opacity-70 hover:opacity-100"
+                    }`}
+                    style={{
+                      backgroundColor: l.color + "22",
+                      color: l.color,
+                      borderColor: l.color,
+                      ...(on ? { boxShadow: `0 0 0 2px ${l.color}` } : {}),
+                    }}
+                  >
+                    {on && <span aria-hidden>&#10003;</span>}
+                    {l.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        {!task && (
+          <div>
+            <span className="block text-sm font-medium">Subtasks</span>
+            {subtasks.length > 0 && (
+              <ul className="mt-1 space-y-1">
+                {subtasks.map((t, i) => (
+                  <li key={i} className="flex items-center gap-2 text-sm">
+                    <span className="min-w-0 flex-1 truncate">{t}</span>
+                    <button
+                      type="button"
+                      className="text-xs text-red-600 hover:underline dark:text-red-400"
+                      onClick={() => setSubtasks((prev) => prev.filter((_, j) => j !== i))}
+                    >
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="mt-1 flex gap-2">
+              <input
+                value={subtaskDraft}
+                onChange={(e) => setSubtaskDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addSubtask();
+                  }
+                }}
+                placeholder="Add a subtask"
+                aria-label="New subtask title"
+                className="input min-w-0 flex-1 text-sm"
+              />
+              <button type="button" className="btn-secondary" onClick={addSubtask} disabled={!subtaskDraft.trim()}>
+                Add
+              </button>
+            </div>
+          </div>
+        )}
         {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
         <div className="flex gap-2">
           <button type="submit" disabled={pending} className="btn-primary">Save</button>

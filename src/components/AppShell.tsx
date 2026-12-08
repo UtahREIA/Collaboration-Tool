@@ -27,8 +27,8 @@ export default function AppShell({ isAdmin, unread, profile, signOut, children }
   const logo = (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/utah-reia-logo.png" alt="Utah REIA" width={32} height={32} className="h-8 w-8 rounded-lg object-contain" />
-      <span className="font-semibold">Utah REIA</span>
+      <img src="/utah-reia-logo.png" alt="Utah REIA Task Manager" width={32} height={32} className="h-8 w-8 shrink-0 rounded-lg object-contain" />
+      <span className="font-semibold leading-tight">Utah REIA Task Manager</span>
     </>
   );
 

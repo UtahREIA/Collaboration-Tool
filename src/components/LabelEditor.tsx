@@ -70,10 +70,10 @@ export default function LabelEditor({
   }
 
   return (
-    <section className="card p-4 mt-4">
+    <section className="card mt-6 max-w-lg p-4">
       <h2 className="text-sm font-semibold mb-3">Labels</h2>
       {allLabels.length === 0 ? (
-        <p className="text-sm text-slate-500 dark:text-slate-400">No labels yet. Create one below.</p>
+        <p className="text-sm text-stone-500 dark:text-stone-400">No labels yet. Create one below.</p>
       ) : (
         <div className="flex flex-wrap gap-2">
           {allLabels.map((l) => {
@@ -85,7 +85,7 @@ export default function LabelEditor({
                 aria-pressed={on}
                 onClick={() => toggle(l.id)}
                 className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition ${
-                  on ? "ring-2 ring-offset-1 ring-offset-white dark:ring-offset-slate-900" : "opacity-70 hover:opacity-100"
+                  on ? "ring-2 ring-offset-1 ring-offset-white dark:ring-offset-stone-900" : "opacity-70 hover:opacity-100"
                 }`}
                 style={{
                   backgroundColor: l.color + "22",
@@ -114,7 +114,7 @@ export default function LabelEditor({
           </span>
         )}
       </div>
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3 dark:border-slate-700">
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-stone-200 pt-3 dark:border-stone-700">
         <input
           className="input w-full sm:w-56"
           placeholder="New label name"
@@ -126,7 +126,7 @@ export default function LabelEditor({
         <input
           type="color"
           aria-label="Label color"
-          className="h-9 w-10 cursor-pointer rounded border border-slate-300 bg-transparent p-0.5 dark:border-slate-600"
+          className="h-9 w-10 cursor-pointer rounded border border-stone-300 bg-transparent p-0.5 dark:border-stone-600"
           value={color}
           onChange={(e) => setColor(e.target.value)}
         />
