@@ -33,10 +33,17 @@ function cleanTitle(title: string | undefined): string | null {
 }
 
 // Optional extras applied only when creating a task from the New Task form:
-// label links and subtasks (child tasks). Both attach to the new task's id.
-export type CreateExtras = { labelIds?: string[]; subtasks?: string[] };
+// label links, subtasks (child tasks), and a repeat rule. All attach to the new task's id.
+export type CreateExtras = {
+  labelIds?: string[];
+  subtasks?: string[];
+  recurrence?: { rule: Rule; weekdays: number[]; next_due: string | null };
+};
 
-export async function createTask(input: TaskInput, extras?: CreateExtras): Promise<ActionResult> {
+// createTask returns the new task's id so the form can open the task afterwards.
+export type CreateResult = { ok: true; id: string } | { error: string };
+
+export async function createTask(input: TaskInput, extras?: CreateExtras): Promise<CreateResult> {
   const title = cleanTitle(input.title);
   if (!title) return { error: "Title is required." };
   const supabase = await createClient();
@@ -82,10 +89,19 @@ export async function createTask(input: TaskInput, extras?: CreateExtras): Promi
       })),
     );
   }
+  const rec = extras?.recurrence;
+  if (rec && RULES.includes(rec.rule) && rec.rule !== "none" && rec.next_due) {
+    await supabase.from("task_recurrence").insert({
+      task_id: newId,
+      rule: rec.rule,
+      weekdays: rec.rule === "weekly" ? sanitizeWeekdays(rec.weekdays) : null,
+      next_due: rec.next_due,
+    });
+  }
 
   revalidatePath("/my-tasks");
   if (input.parent_task_id) revalidatePath(`/my-tasks/${input.parent_task_id}`);
-  return { ok: true };
+  return { ok: true, id: newId };
 }
 
 export async function updateTask(id: string, patch: TaskPatch): Promise<ActionResult> {

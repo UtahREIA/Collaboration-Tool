@@ -5,10 +5,14 @@ import { useRouter } from "next/navigation";
 import { createTask, setStatus, trashTask, updateTask } from "@/app/(app)/my-tasks/actions";
 import type { ActionResult } from "@/app/(app)/my-tasks/actions";
 import type { Priority, Status, Task } from "@/lib/types";
+import { RULES, sanitizeWeekdays, type Rule } from "@/lib/recurrence";
 
 export type PersonOption = { id: string; full_name: string | null; email: string };
 export type ProjectOption = { id: string; name: string };
 export type LabelOption = { id: string; name: string; color: string };
+
+const REPEAT_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const REPEAT_LABELS: Record<Rule, string> = { none: "None", daily: "Daily", weekly: "Weekly", monthly: "Monthly" };
 
 type Props = {
   task?: Task; // present = edit mode
@@ -29,6 +33,9 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId, 
   const [selectedLabels, setSelectedLabels] = useState<Set<string>>(new Set());
   const [subtasks, setSubtasks] = useState<string[]>([]);
   const [subtaskDraft, setSubtaskDraft] = useState("");
+  const [repeatRule, setRepeatRule] = useState<Rule>("none");
+  const [repeatWeekdays, setRepeatWeekdays] = useState<number[]>([]);
+  const [repeatNextDue, setRepeatNextDue] = useState("");
 
   function toggleLabel(id: string) {
     setSelectedLabels((prev) => {
@@ -43,6 +50,9 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId, 
     if (!t) return;
     setSubtasks((prev) => [...prev, t]);
     setSubtaskDraft("");
+  }
+  function toggleWeekday(day: number) {
+    setRepeatWeekdays((w) => (w.includes(day) ? w.filter((d) => d !== day) : sanitizeWeekdays([...w, day])));
   }
 
   function run(fn: () => Promise<ActionResult>) {
@@ -78,11 +88,36 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId, 
       status: f.get("status") as Status,
       due_date: String(f.get("due_date")) || null,
     };
-    run(() =>
-      task
-        ? updateTask(task.id, input)
-        : createTask(input, { labelIds: [...selectedLabels], subtasks }),
-    );
+    if (task) {
+      run(() => updateTask(task.id, input));
+      return;
+    }
+    // Create mode: validate the repeat, create the task with its labels/subtasks/repeat,
+    // then open the new task so attachments and comments are ready.
+    if (repeatRule !== "none" && !repeatNextDue) {
+      setError("Pick the next date for the repeat.");
+      return;
+    }
+    setError(null);
+    start(async () => {
+      try {
+        const result = await createTask(input, {
+          labelIds: [...selectedLabels],
+          subtasks,
+          recurrence:
+            repeatRule !== "none"
+              ? { rule: repeatRule, weekdays: repeatWeekdays, next_due: repeatNextDue || null }
+              : undefined,
+        });
+        if ("error" in result) {
+          setError(result.error);
+          return;
+        }
+        router.push(`/my-tasks/${result.id}`);
+      } catch {
+        setError("Something went wrong. Please try again.");
+      }
+    });
   }
 
   return (
@@ -201,6 +236,48 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId, 
               <button type="button" className="btn-secondary" onClick={addSubtask} disabled={!subtaskDraft.trim()}>
                 Add
               </button>
+            </div>
+          </div>
+        )}
+        {!task && (
+          <div>
+            <span className="block text-sm font-medium">Repeat</span>
+            <div className="mt-1 space-y-3">
+              <select
+                value={repeatRule}
+                onChange={(e) => setRepeatRule(e.target.value as Rule)}
+                aria-label="Repeat rule"
+                className="input text-sm"
+              >
+                {RULES.map((r) => (
+                  <option key={r} value={r}>{REPEAT_LABELS[r]}</option>
+                ))}
+              </select>
+              {repeatRule === "weekly" && (
+                <div className="flex flex-wrap gap-3" role="group" aria-label="Repeat on weekdays">
+                  {REPEAT_DAYS.map((label, i) => (
+                    <label key={label} className="inline-flex items-center gap-1 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={repeatWeekdays.includes(i + 1)}
+                        onChange={() => toggleWeekday(i + 1)}
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+              )}
+              {repeatRule !== "none" && (
+                <label className="block text-sm">
+                  Next on
+                  <input
+                    type="date"
+                    value={repeatNextDue}
+                    onChange={(e) => setRepeatNextDue(e.target.value)}
+                    className="input mt-1"
+                  />
+                </label>
+              )}
             </div>
           </div>
         )}
