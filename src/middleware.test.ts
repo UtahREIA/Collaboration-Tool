@@ -24,6 +24,14 @@ describe("middleware matcher", () => {
     expect(guarded("/projects/abc")).toBe(true);
   });
 
+  test("API routes skip the guard (they self-authenticate; machines have no session)", () => {
+    expect(guarded("/api/skill-report")).toBe(false);
+    expect(guarded("/api/cron/recurring")).toBe(false);
+    expect(guarded("/api/cron/reminders")).toBe(false);
+    expect(guarded("/api/cron/purge")).toBe(false);
+    expect(guarded("/api/notify")).toBe(false);
+  });
+
   test("matcher source contains an escaped literal dot before the extension group", () => {
     expect(config.matcher[0]).toContain(".*\\.(?:svg|png");
   });
