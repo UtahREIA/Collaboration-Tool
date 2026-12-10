@@ -12,7 +12,7 @@ export type ProjectOption = { id: string; name: string };
 export type LabelOption = { id: string; name: string; color: string };
 
 const REPEAT_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const REPEAT_LABELS: Record<Rule, string> = { none: "None", daily: "Daily", weekly: "Weekly", monthly: "Monthly" };
+const REPEAT_LABELS: Record<Rule, string> = { none: "None", daily: "Daily", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly", custom: "Custom" };
 
 type Props = {
   task?: Task; // present = edit mode

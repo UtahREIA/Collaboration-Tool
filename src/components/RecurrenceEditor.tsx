@@ -6,7 +6,7 @@ import { setRecurrence } from "@/app/(app)/my-tasks/actions";
 import { RULES, sanitizeWeekdays, type Rule } from "@/lib/recurrence";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const LABELS: Record<Rule, string> = { none: "None", daily: "Daily", weekly: "Weekly", monthly: "Monthly" };
+const LABELS: Record<Rule, string> = { none: "None", daily: "Daily", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly", custom: "Custom" };
 
 export default function RecurrenceEditor({
   taskId,
