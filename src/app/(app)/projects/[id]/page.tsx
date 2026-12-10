@@ -10,6 +10,7 @@ import ProjectDangerZone from "@/components/ProjectDangerZone";
 import TaskRow from "@/components/TaskRow";
 import ViewToggle from "@/components/ViewToggle";
 import ListFilter from "@/components/ListFilter";
+import SortMenu from "@/components/SortMenu";
 import { applyListView, parseListParams } from "@/lib/listView";
 import { loadLabelsByTask } from "@/lib/taskLabels";
 import type { Project, Task } from "@/lib/types";
@@ -48,11 +49,12 @@ export default async function ProjectPage({
   const canDelete = profile.role === "admin" || (project as Project).owner_id === profile.id;
   const basePath =`/projects/${(project as Project).id}`;
 
+  const names: Record<string, string> = Object.fromEntries(Object.entries(assignees).map(([pid, v]) => [pid, v.name]));
   const listParams = parseListParams(sp);
   const listTasks =
     view === "board"
       ? tasks
-      : applyListView(tasks, listParams, { meId: profile.id, today: new Date().toISOString().slice(0, 10) });
+      : applyListView(tasks, listParams, { meId: profile.id, today: new Date().toISOString().slice(0, 10), names });
 
   let columns: { key: string; label: string; tasks: Task[] }[] = [];
   if (view === "board") {
@@ -93,7 +95,10 @@ export default async function ProjectPage({
         </div>
       ) : (
         <>
-          <ListFilter basePath={basePath} active={[...listParams.quick]} />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <ListFilter basePath={basePath} active={[...listParams.quick]} />
+            <SortMenu basePath={basePath} current={listParams.sort} />
+          </div>
           {listTasks.length === 0 ? (
             <p className="mt-6 text-stone-600 dark:text-stone-300">
               {tasks.length === 0 ? "No tasks in this project yet." : "No tasks match these filters."}

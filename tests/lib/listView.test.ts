@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { applyListView, parseListParams, type ListParams, type QuickKey } from "@/lib/listView";
+import { applyListView, parseListParams, type ListParams, type QuickKey, type SortKey } from "@/lib/listView";
 import type { Task } from "@/lib/types";
 
 const today = "2026-06-15";
@@ -13,7 +13,8 @@ function t(id: string, over: Partial<Task> = {}): Task {
     ...over,
   } as Task;
 }
-const params = (...q: QuickKey[]): ListParams => ({ quick: new Set(q), sort: "manual" });
+const params = (...q: QuickKey[]): ListParams => ({ quick: new Set(q), sort: "created" });
+const sorted = (sort: SortKey): ListParams => ({ quick: new Set(), sort });
 const ids = (ts: Task[]) => ts.map((x) => x.id);
 const ctx = { meId: me, today };
 
@@ -21,7 +22,9 @@ describe("parseListParams", () => {
   it("parses comma-joined and array quick values, ignoring unknown", () => {
     expect([...parseListParams({ quick: "mine,bogus" }).quick]).toEqual(["mine"]);
     expect([...parseListParams({ quick: ["incomplete", "due_this_week"] }).quick].sort()).toEqual(["due_this_week", "incomplete"]);
-    expect(parseListParams({}).sort).toBe("manual");
+    expect(parseListParams({}).sort).toBe("created");
+    expect(parseListParams({ sort: "alpha" }).sort).toBe("alpha");
+    expect(parseListParams({ sort: "bogus" }).sort).toBe("created");
   });
 });
 
@@ -36,7 +39,11 @@ describe("applyListView", () => {
     t("g", { status: "todo", due_date: "2026-06-14" }),
   ];
   it("no chips returns all in order", () => expect(ids(applyListView(tasks, params(), ctx))).toEqual(ids(tasks)));
-  it("incomplete drops done", () => expect(ids(applyListView(tasks, params("incomplete"), ctx))).not.toContain("a"));
+  it("incomplete drops done", () => expect(ids(applyListView(tasks, params("incomplete"), ctx))).toEqual(["b", "c", "d", "e", "f", "g"]));
+  it("due_this_week crosses month/year rollover", () => {
+    const ts = [t("x", { due_date: "2027-01-02" }), t("y", { due_date: "2027-01-05" })];
+    expect(ids(applyListView(ts, params("due_this_week"), { meId: me, today: "2026-12-28" }))).toEqual(["x"]);
+  });
   it("completed keeps only done", () => expect(ids(applyListView(tasks, params("completed"), ctx))).toEqual(["a"]));
   it("mine keeps assignee === meId", () => expect(ids(applyListView(tasks, params("mine"), ctx))).toEqual(["b", "d"]));
   it("due_this_week is [today, +7)", () => expect(ids(applyListView(tasks, params("due_this_week"), ctx))).toEqual(["b", "c"]));
@@ -44,5 +51,40 @@ describe("applyListView", () => {
   it("combined chips intersect", () => {
     expect(ids(applyListView(tasks, params("mine", "due_this_week"), ctx))).toEqual(["b"]);
     expect(applyListView(tasks, params("incomplete", "completed"), ctx)).toEqual([]);
+  });
+});
+
+describe("applyListView sort", () => {
+  it("due ascending, nulls last", () => {
+    const ts = [t("n"), t("b", { due_date: "2026-07-01" }), t("a", { due_date: "2026-06-01" })];
+    expect(ids(applyListView(ts, sorted("due"), ctx))).toEqual(["a", "b", "n"]);
+  });
+  it("alpha is case-insensitive", () => {
+    const ts = [t("1", { title: "banana" }), t("2", { title: "Apple" }), t("3", { title: "cherry" })];
+    expect(ids(applyListView(ts, sorted("alpha"), ctx))).toEqual(["2", "1", "3"]);
+  });
+  it("priority high to low", () => {
+    const ts = [t("l", { priority: "low" }), t("h", { priority: "high" }), t("m", { priority: "medium" })];
+    expect(ids(applyListView(ts, sorted("priority"), ctx))).toEqual(["h", "m", "l"]);
+  });
+  it("assignee/created_by by name, missing last", () => {
+    const names = { u1: "zoe", u2: "Amy" };
+    const ts = [t("n"), t("z", { assignee_id: "u1", created_by: "u1" }), t("a", { assignee_id: "u2", created_by: "u2" })];
+    expect(ids(applyListView(ts, sorted("assignee"), { ...ctx, names }))).toEqual(["a", "z", "n"]);
+    expect(ids(applyListView(ts, sorted("created_by"), { ...ctx, names }))).toEqual(["a", "z", "n"]);
+  });
+  it("completed ascending, nulls last", () => {
+    const ts = [t("n"), t("b", { completed_at: "2026-02-01T00:00:00Z" }), t("a", { completed_at: "2026-01-01T00:00:00Z" })];
+    expect(ids(applyListView(ts, sorted("completed"), ctx))).toEqual(["a", "b", "n"]);
+  });
+  it("created ascending", () => {
+    const ts = [t("b", { created_at: "2026-02-01T00:00:00Z" }), t("a", { created_at: "2026-01-01T00:00:00Z" })];
+    expect(ids(applyListView(ts, sorted("created"), ctx))).toEqual(["a", "b"]);
+  });
+  it("sort is stable and does not mutate input", () => {
+    const ts = [t("p1", { priority: "high" }), t("p2", { priority: "high" }), t("p3", { priority: "high" })];
+    const copy = [...ts];
+    expect(ids(applyListView(ts, sorted("priority"), ctx))).toEqual(["p1", "p2", "p3"]);
+    expect(ts).toEqual(copy);
   });
 });
