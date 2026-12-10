@@ -31,4 +31,10 @@ describe("middleware fail-safe (Supabase env missing)", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("location")).toBeNull();
   });
+
+  it("treats /reset as public so a signed-out member can open a reset link", async () => {
+    const res = await middleware(new NextRequest("https://app.test/reset?token_hash=abc"));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+  });
 });
