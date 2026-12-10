@@ -18,9 +18,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const isAdmin = profile.role === "admin";
   const { count } = await supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null);
 
+  const { data: projects } = await supabase.from("projects").select("id,name").eq("archived", false).order("name");
+
   return (
     <AppShell
       isAdmin={isAdmin}
+      projects={projects ?? []}
       unread={count ?? 0}
       profile={{ full_name: profile.full_name, email: profile.email, avatar_url: profile.avatar_url }}
       signOut={signOut}
