@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { currentProfile } from "@/lib/auth";
 import AddProjectTask from "@/components/AddProjectTask";
 import BoardColumn from "@/components/BoardColumn";
+import BoardGroupToggle from "@/components/BoardGroupToggle";
 import { STATUS_OPTIONS } from "@/lib/status";
 import ProjectDangerZone from "@/components/ProjectDangerZone";
 import TaskRow from "@/components/TaskRow";
@@ -16,11 +17,12 @@ export default async function ProjectPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ view?: string }>;
+  searchParams: Promise<{ view?: string; group?: string }>;
 }) {
   const { id } = await params;
-  const { view: viewParam } = await searchParams;
+  const { view: viewParam, group: groupParam } = await searchParams;
   const view = viewParam === "board" ? "board" : "list";
+  const group = groupParam === "assignee" ? "assignee" : "status";
 
   const supabase = await createClient();
   const profile = await currentProfile(supabase);
@@ -44,21 +46,38 @@ export default async function ProjectPage({
   const canDelete = profile.role === "admin" || (project as Project).owner_id === profile.id;
   const basePath =`/projects/${(project as Project).id}`;
 
+  let columns: { key: string; label: string; tasks: Task[] }[] = [];
+  if (view === "board") {
+    if (group === "assignee") {
+      const ids = [...new Set(tasks.map((t) => t.assignee_id).filter((a): a is string => !!a))];
+      columns = ids
+        .map((aid) => ({ key: aid, label: assignees[aid]?.name ?? "Unknown", tasks: tasks.filter((t) => t.assignee_id === aid) }))
+        .sort((a, b) => a.label.localeCompare(b.label));
+      const unassigned = tasks.filter((t) => !t.assignee_id);
+      if (unassigned.length > 0) columns.push({ key: "unassigned", label: "Unassigned", tasks: unassigned });
+    } else {
+      columns = STATUS_OPTIONS.map((o) => ({ key: o.value, label: o.label, tasks: tasks.filter((t) => t.status === o.value) }));
+    }
+  }
+
   return (
     <div>
       <Link href="/projects" className="link text-sm">All projects</Link>
       <div className="mt-1 flex items-center justify-between">
         <h1 className="text-2xl font-semibold">{(project as Project).name}</h1>
-        <ViewToggle basePath={basePath} view={view} />
+        <div className="flex items-center gap-3">
+          {view === "board" && <BoardGroupToggle basePath={basePath} group={group} />}
+          <ViewToggle basePath={basePath} view={view} />
+        </div>
       </div>
       <AddProjectTask projectId={id} assigneeId={profile.id} />
       {view === "board" ? (
         <div className="mt-6 flex gap-3 overflow-x-auto pb-2 md:gap-4">
-          {STATUS_OPTIONS.map((o) => (
+          {columns.map((c) => (
             <BoardColumn
-              key={o.value}
-              status={o.value}
-              tasks={tasks.filter((t) => t.status === o.value)}
+              key={c.key}
+              columnLabel={c.label}
+              tasks={c.tasks}
               assignees={assignees}
               labelsByTask={labelsByTask}
             />
