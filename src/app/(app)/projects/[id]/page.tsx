@@ -9,6 +9,8 @@ import { STATUS_OPTIONS } from "@/lib/status";
 import ProjectDangerZone from "@/components/ProjectDangerZone";
 import TaskRow from "@/components/TaskRow";
 import ViewToggle from "@/components/ViewToggle";
+import ListFilter from "@/components/ListFilter";
+import { applyListView, parseListParams } from "@/lib/listView";
 import { loadLabelsByTask } from "@/lib/taskLabels";
 import type { Project, Task } from "@/lib/types";
 
@@ -17,12 +19,12 @@ export default async function ProjectPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ view?: string; group?: string }>;
+  searchParams: Promise<{ view?: string; group?: string; quick?: string | string[]; sort?: string }>;
 }) {
   const { id } = await params;
-  const { view: viewParam, group: groupParam } = await searchParams;
-  const view = viewParam === "board" ? "board" : "list";
-  const group = groupParam === "assignee" ? "assignee" : "status";
+  const sp = await searchParams;
+  const view = sp.view === "board" ? "board" : "list";
+  const group = sp.group === "assignee" ? "assignee" : "status";
 
   const supabase = await createClient();
   const profile = await currentProfile(supabase);
@@ -45,6 +47,12 @@ export default async function ProjectPage({
   const labelsByTask = await loadLabelsByTask(supabase, tasks.map((t) => t.id));
   const canDelete = profile.role === "admin" || (project as Project).owner_id === profile.id;
   const basePath =`/projects/${(project as Project).id}`;
+
+  const listParams = parseListParams(sp);
+  const listTasks =
+    view === "board"
+      ? tasks
+      : applyListView(tasks, listParams, { meId: profile.id, today: new Date().toISOString().slice(0, 10) });
 
   let columns: { key: string; label: string; tasks: Task[] }[] = [];
   if (view === "board") {
@@ -83,14 +91,21 @@ export default async function ProjectPage({
             />
           ))}
         </div>
-      ) : tasks.length === 0 ? (
-        <p className="mt-6 text-stone-600 dark:text-stone-300">No tasks in this project yet.</p>
       ) : (
-        <ul className="card mt-6 divide-y divide-stone-200 dark:divide-stone-700 px-4">
-          {tasks.map((t) => (
-            <TaskRow key={t.id} task={t} assignees={assignees} labels={labelsByTask[t.id]} />
-          ))}
-        </ul>
+        <>
+          <ListFilter basePath={basePath} active={[...listParams.quick]} />
+          {listTasks.length === 0 ? (
+            <p className="mt-6 text-stone-600 dark:text-stone-300">
+              {tasks.length === 0 ? "No tasks in this project yet." : "No tasks match these filters."}
+            </p>
+          ) : (
+            <ul className="card mt-6 divide-y divide-stone-200 dark:divide-stone-700 px-4">
+              {listTasks.map((t) => (
+                <TaskRow key={t.id} task={t} assignees={assignees} labels={labelsByTask[t.id]} />
+              ))}
+            </ul>
+          )}
+        </>
       )}
       {canDelete && <ProjectDangerZone projectId={id} />}
     </div>
