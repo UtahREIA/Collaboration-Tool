@@ -93,7 +93,7 @@ export default async function TaskDetail({ id }: { id: string }) {
   );
   const { data: rec, error: recError } = await supabase
     .from("task_recurrence")
-    .select("rule, weekdays, next_due")
+    .select("rule, weekdays, next_due, interval_n, interval_unit")
     .eq("task_id", id)
     .maybeSingle();
   if (recError) throw recError;

@@ -3,17 +3,28 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { setRecurrence } from "@/app/(app)/my-tasks/actions";
-import { RULES, sanitizeWeekdays, type Rule } from "@/lib/recurrence";
+import { RULES, sanitizeWeekdays, type CustomUnit, type Rule } from "@/lib/recurrence";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const LABELS: Record<Rule, string> = { none: "None", daily: "Daily", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly", custom: "Custom" };
+const UNIT_OPTIONS: { value: CustomUnit; label: string }[] = [
+  { value: "day", label: "Days" },
+  { value: "week", label: "Weeks" },
+  { value: "month", label: "Months" },
+];
 
 export default function RecurrenceEditor({
   taskId,
   current,
 }: {
   taskId: string;
-  current: { rule: string; weekdays: number[] | null; next_due: string | null } | null;
+  current: {
+    rule: string;
+    weekdays: number[] | null;
+    next_due: string | null;
+    interval_n?: number | null;
+    interval_unit?: string | null;
+  } | null;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -21,6 +32,10 @@ export default function RecurrenceEditor({
     current && (RULES as readonly string[]).includes(current.rule) ? (current.rule as Rule) : "none",
   );
   const [weekdays, setWeekdays] = useState<number[]>(sanitizeWeekdays(current?.weekdays ?? []));
+  const [intervalN, setIntervalN] = useState<number>(current?.interval_n && current.interval_n >= 1 ? current.interval_n : 1);
+  const [intervalUnit, setIntervalUnit] = useState<CustomUnit>(
+    current?.interval_unit === "week" || current?.interval_unit === "month" ? current.interval_unit : "day",
+  );
   const [nextDue, setNextDue] = useState(current?.next_due ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -29,12 +44,20 @@ export default function RecurrenceEditor({
     setWeekdays((w) => (w.includes(day) ? w.filter((d) => d !== day) : sanitizeWeekdays([...w, day])));
   }
 
+  // Weekday picker: weekly, or custom "every 1 week". Every N>1 weeks has no weekday support.
+  const showWeekdays = rule === "weekly" || (rule === "custom" && intervalUnit === "week" && intervalN === 1);
+
   function onSave() {
     setError(null);
     setSaved(false);
     start(async () => {
       try {
-        const r = await setRecurrence(taskId, { rule, weekdays, next_due: nextDue || null });
+        const r = await setRecurrence(taskId, {
+          rule,
+          weekdays: showWeekdays ? weekdays : [],
+          next_due: nextDue || null,
+          ...(rule === "custom" ? { interval_n: intervalN, interval_unit: intervalUnit } : {}),
+        });
         if ("error" in r) {
           setError(r.error);
           return;
@@ -61,7 +84,31 @@ export default function RecurrenceEditor({
             <option key={r} value={r}>{LABELS[r]}</option>
           ))}
         </select>
-        {rule === "weekly" && (
+        {rule === "custom" && (
+          <div className="flex items-center gap-2 text-sm">
+            <span>Every</span>
+            <input
+              type="number"
+              min={1}
+              max={365}
+              value={intervalN}
+              onChange={(e) => setIntervalN(Math.min(365, Math.max(1, Math.floor(Number(e.target.value)) || 1)))}
+              aria-label="Repeat interval"
+              className="input w-20"
+            />
+            <select
+              value={intervalUnit}
+              onChange={(e) => setIntervalUnit(e.target.value as CustomUnit)}
+              aria-label="Repeat interval unit"
+              className="input w-28 text-sm"
+            >
+              {UNIT_OPTIONS.map((u) => (
+                <option key={u.value} value={u.value}>{u.label}</option>
+              ))}
+            </select>
+          </div>
+        )}
+        {showWeekdays && (
           <div className="flex flex-wrap gap-3" role="group" aria-label="Repeat on weekdays">
             {DAYS.map((label, i) => (
               <label key={label} className="inline-flex items-center gap-1 text-sm">
