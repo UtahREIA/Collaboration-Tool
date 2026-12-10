@@ -275,6 +275,47 @@ async function write(id: string, patch: Record<string, unknown>): Promise<Action
   return { ok: true };
 }
 
+export async function addDependency(taskId: string, dependsOnId: string): Promise<ActionResult> {
+  if (!UUID_RE.test(taskId) || !UUID_RE.test(dependsOnId)) return { error: "Invalid task." };
+  if (taskId === dependsOnId) return { error: "A task can't depend on itself." };
+  const supabase = await createClient();
+  const profile = await currentProfile(supabase);
+  if (!profile) return { error: "You are signed out. Please sign in again." };
+  // Direct reverse edge (B already depends on A) would be a 2-cycle.
+  const { data: reverse, error: reverseError } = await supabase
+    .from("task_dependencies")
+    .select("task_id")
+    .eq("task_id", dependsOnId)
+    .eq("depends_on_task_id", taskId)
+    .maybeSingle();
+  if (reverseError) return { error: "Couldn't add the dependency." };
+  if (reverse) return { error: "That task already depends on this one." };
+  const { error } = await supabase.from("task_dependencies").insert({ task_id: taskId, depends_on_task_id: dependsOnId });
+  if (error) {
+    if (error.code === "23505") return { error: "That dependency already exists." };
+    return { error: "Couldn't add the dependency." };
+  }
+  revalidatePath(`/my-tasks/${taskId}`);
+  revalidatePath(`/my-tasks/${dependsOnId}`);
+  return { ok: true };
+}
+
+export async function removeDependency(taskId: string, dependsOnId: string): Promise<ActionResult> {
+  if (!UUID_RE.test(taskId) || !UUID_RE.test(dependsOnId)) return { error: "Invalid task." };
+  const supabase = await createClient();
+  const profile = await currentProfile(supabase);
+  if (!profile) return { error: "You are signed out. Please sign in again." };
+  const { error } = await supabase
+    .from("task_dependencies")
+    .delete()
+    .eq("task_id", taskId)
+    .eq("depends_on_task_id", dependsOnId);
+  if (error) return { error: "Couldn't remove the dependency." };
+  revalidatePath(`/my-tasks/${taskId}`);
+  revalidatePath(`/my-tasks/${dependsOnId}`);
+  return { ok: true };
+}
+
 const CUSTOM_UNITS: CustomUnit[] = ["day", "week", "month"];
 
 /** Validate + normalize recurrence columns. Interval columns are null for non-custom rules;

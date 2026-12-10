@@ -6,6 +6,8 @@ import TaskDialog from "@/components/TaskDialog";
 import CommentThread from "@/components/CommentThread";
 import Subtasks from "@/components/Subtasks";
 import LabelEditor from "@/components/LabelEditor";
+import TaskDependencies from "@/components/TaskDependencies";
+import { loadDependencies } from "@/lib/dependencies";
 import Attachments from "@/components/Attachments";
 import { signedDownloadUrl } from "@/app/(app)/attachments/actions";
 import RecurrenceEditor from "@/components/RecurrenceEditor";
@@ -69,6 +71,20 @@ export default async function TaskDetail({ id }: { id: string }) {
     .eq("archived", false)
     .order("created_at", { ascending: true });
   if (subsError) throw subsError;
+  const { blockedBy, blocking } = await loadDependencies(supabase, id);
+  const projectId = (data as Task).project_id;
+  let candidates: { id: string; title: string }[] = [];
+  if (projectId) {
+    const { data: cand, error: candError } = await supabase
+      .from("tasks")
+      .select("id, title")
+      .eq("project_id", projectId)
+      .eq("archived", false)
+      .neq("id", id)
+      .order("title");
+    if (candError) throw candError;
+    candidates = (cand ?? []) as { id: string; title: string }[];
+  }
   const { data: activity, error: activityError } = await supabase
     .from("task_activity")
     .select("id, action, detail, created_at, actor:profiles(full_name, email, avatar_url)")
@@ -107,6 +123,7 @@ export default async function TaskDetail({ id }: { id: string }) {
     <>
       <TaskDialog task={data as Task} people={people} projects={projects} defaultAssigneeId={profile.id} canDelete={canDelete} />
       <Subtasks parentId={id} parentProjectId={(data as Task).project_id} subtasks={(subs ?? []) as SubtaskLite[]} />
+      <TaskDependencies taskId={id} taskStatus={(data as Task).status} blockedBy={blockedBy} blocking={blocking} candidates={candidates} />
       <LabelEditor taskId={id} allLabels={allLabels ?? []} selectedIds={selectedLabelIds} />
       <Attachments taskId={id} items={attachments} />
       <RecurrenceEditor taskId={id} current={rec ?? null} />
