@@ -73,9 +73,9 @@ export default async function ProjectPage({
   return (
     <div>
       <Link href="/projects" className="link text-sm">All projects</Link>
-      <div className="mt-1 flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{(project as Project).name}</h1>
-        <div className="flex items-center gap-3">
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="min-w-0 break-words text-2xl font-semibold">{(project as Project).name}</h1>
+        <div className="flex shrink-0 items-center gap-3">
           {view === "board" && <BoardGroupToggle basePath={basePath} group={group} />}
           <ViewToggle basePath={basePath} view={view} />
         </div>
