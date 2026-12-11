@@ -24,7 +24,7 @@ type CommentRow = {
   author: { full_name: string | null; email: string; avatar_url: string | null } | null;
 };
 
-export default async function TaskDetail({ id }: { id: string }) {
+export default async function TaskDetail({ id, inModal }: { id: string; inModal?: boolean }) {
   const supabase = await createClient();
   const profile = await currentProfile(supabase);
   if (!profile) return null;
@@ -121,7 +121,7 @@ export default async function TaskDetail({ id }: { id: string }) {
   const canDelete = profile.role === "admin" || (data as Task).created_by === profile.id;
   return (
     <>
-      <TaskDialog task={data as Task} people={people} projects={projects} defaultAssigneeId={profile.id} canDelete={canDelete} />
+      <TaskDialog task={data as Task} people={people} projects={projects} defaultAssigneeId={profile.id} canDelete={canDelete} inModal={inModal} />
       <Subtasks parentId={id} parentProjectId={(data as Task).project_id} subtasks={(subs ?? []) as SubtaskLite[]} />
       <TaskDependencies taskId={id} taskStatus={(data as Task).status} blockedBy={blockedBy} blocking={blocking} candidates={candidates} />
       <LabelEditor taskId={id} allLabels={allLabels ?? []} selectedIds={selectedLabelIds} />

@@ -5,7 +5,7 @@ export default async function InterceptedTask({ params }: { params: Promise<{ id
   const { id } = await params;
   return (
     <TaskDrawer>
-      <TaskDetail id={id} />
+      <TaskDetail id={id} inModal />
     </TaskDrawer>
   );
 }
