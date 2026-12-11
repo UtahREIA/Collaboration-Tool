@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createTask, setStatus, trashTask, updateTask } from "@/app/(app)/my-tasks/actions";
 import type { ActionResult } from "@/app/(app)/my-tasks/actions";
+import CopyLinkButton from "@/components/CopyLinkButton";
 import type { Priority, Status, Task } from "@/lib/types";
 import { RULES, sanitizeWeekdays, type CustomUnit, type Rule } from "@/lib/recurrence";
 
@@ -155,7 +156,10 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId, 
 
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="task-dialog-title" className="card max-w-lg p-4">
-      <h1 id="task-dialog-title" className="text-xl font-semibold">{task ? "Edit task" : "New task"}</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 id="task-dialog-title" className="text-xl font-semibold">{task ? "Edit task" : "New task"}</h1>
+        {task && <CopyLinkButton taskId={task.id} variant="button" />}
+      </div>
       <form onSubmit={onSubmit} className="mt-4 space-y-3">
         <label className="block text-sm font-medium">
           Title
