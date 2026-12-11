@@ -43,7 +43,11 @@ export default function CopyLinkButton({ taskId, variant = "icon", className = "
         <button
           type="button"
           onClick={copy}
-          className={`btn-secondary inline-flex items-center gap-1.5 ${className}`}
+          className={`inline-flex items-center gap-1.5 rounded-sm border px-3 py-1.5 text-sm font-semibold shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-stone-900 ${
+            copied
+              ? "border-amber-700 bg-amber-700 text-white dark:border-amber-500 dark:bg-amber-600"
+              : "border-amber-700 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-500/70 dark:bg-amber-950 dark:text-amber-300 dark:hover:bg-amber-900"
+          } ${className}`}
           aria-label="Copy a shareable link to this task"
         >
           {copied ? <Check size={16} aria-hidden="true" /> : <Link2 size={16} aria-hidden="true" />}
