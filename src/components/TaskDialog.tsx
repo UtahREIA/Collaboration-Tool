@@ -5,14 +5,19 @@ import { useRouter } from "next/navigation";
 import { createTask, setStatus, trashTask, updateTask } from "@/app/(app)/my-tasks/actions";
 import type { ActionResult } from "@/app/(app)/my-tasks/actions";
 import type { Priority, Status, Task } from "@/lib/types";
-import { RULES, sanitizeWeekdays, type Rule } from "@/lib/recurrence";
+import { RULES, sanitizeWeekdays, type CustomUnit, type Rule } from "@/lib/recurrence";
 
 export type PersonOption = { id: string; full_name: string | null; email: string };
 export type ProjectOption = { id: string; name: string };
 export type LabelOption = { id: string; name: string; color: string };
 
 const REPEAT_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const REPEAT_LABELS: Record<Rule, string> = { none: "None", daily: "Daily", weekly: "Weekly", monthly: "Monthly" };
+const REPEAT_LABELS: Record<Rule, string> = { none: "None", daily: "Daily", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly", custom: "Custom" };
+const REPEAT_UNITS: { value: CustomUnit; label: string }[] = [
+  { value: "day", label: "Days" },
+  { value: "week", label: "Weeks" },
+  { value: "month", label: "Months" },
+];
 
 type Props = {
   task?: Task; // present = edit mode
@@ -36,6 +41,11 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId, 
   const [repeatRule, setRepeatRule] = useState<Rule>("none");
   const [repeatWeekdays, setRepeatWeekdays] = useState<number[]>([]);
   const [repeatNextDue, setRepeatNextDue] = useState("");
+  const [repeatIntervalN, setRepeatIntervalN] = useState(1);
+  const [repeatIntervalUnit, setRepeatIntervalUnit] = useState<CustomUnit>("day");
+  // Weekday picker: weekly, or custom "every 1 week". Every N>1 weeks has no weekday support.
+  const showRepeatWeekdays =
+    repeatRule === "weekly" || (repeatRule === "custom" && repeatIntervalUnit === "week" && repeatIntervalN === 1);
 
   function toggleLabel(id: string) {
     setSelectedLabels((prev) => {
@@ -106,7 +116,12 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId, 
           subtasks,
           recurrence:
             repeatRule !== "none"
-              ? { rule: repeatRule, weekdays: repeatWeekdays, next_due: repeatNextDue || null }
+              ? {
+                  rule: repeatRule,
+                  weekdays: showRepeatWeekdays ? repeatWeekdays : [],
+                  next_due: repeatNextDue || null,
+                  ...(repeatRule === "custom" ? { interval_n: repeatIntervalN, interval_unit: repeatIntervalUnit } : {}),
+                }
               : undefined,
         });
         if ("error" in result) {
@@ -253,7 +268,33 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId, 
                   <option key={r} value={r}>{REPEAT_LABELS[r]}</option>
                 ))}
               </select>
-              {repeatRule === "weekly" && (
+              {repeatRule === "custom" && (
+                <div className="flex items-center gap-2 text-sm">
+                  <span>Every</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={365}
+                    value={repeatIntervalN}
+                    onChange={(e) =>
+                      setRepeatIntervalN(Math.min(365, Math.max(1, Math.floor(Number(e.target.value)) || 1)))
+                    }
+                    aria-label="Repeat interval"
+                    className="input w-20"
+                  />
+                  <select
+                    value={repeatIntervalUnit}
+                    onChange={(e) => setRepeatIntervalUnit(e.target.value as CustomUnit)}
+                    aria-label="Repeat interval unit"
+                    className="input w-28 text-sm"
+                  >
+                    {REPEAT_UNITS.map((u) => (
+                      <option key={u.value} value={u.value}>{u.label}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {showRepeatWeekdays && (
                 <div className="flex flex-wrap gap-3" role="group" aria-label="Repeat on weekdays">
                   {REPEAT_DAYS.map((label, i) => (
                     <label key={label} className="inline-flex items-center gap-1 text-sm">

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import type { Status, Task } from "@/lib/types";
 import PriorityBadge from "./PriorityBadge";
 import Avatar from "./Avatar";
@@ -18,6 +19,9 @@ export default function TaskRow({ task, assignees, labels }: { task: Task; assig
   return (
     <li className="flex flex-col gap-2 rounded-md border-b border-stone-200 px-2 py-3 last:border-b-0 hover:bg-stone-50 dark:border-stone-700 dark:hover:bg-stone-800 sm:flex-row sm:items-center sm:gap-3">
       <div className="flex min-w-0 items-start gap-3 sm:flex-1 sm:items-center">
+        <Link href={`/my-tasks/${task.id}`} aria-label="Open details" className="text-stone-400 hover:text-stone-700 dark:hover:text-stone-200">
+          <ChevronRight size={16} />
+        </Link>
         <TaskCheckbox taskId={task.id} status={task.status} />
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
           <Link

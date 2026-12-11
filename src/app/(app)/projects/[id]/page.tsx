@@ -4,10 +4,14 @@ import { createClient } from "@/lib/supabase/server";
 import { currentProfile } from "@/lib/auth";
 import AddProjectTask from "@/components/AddProjectTask";
 import BoardColumn from "@/components/BoardColumn";
+import BoardGroupToggle from "@/components/BoardGroupToggle";
 import { STATUS_OPTIONS } from "@/lib/status";
 import ProjectDangerZone from "@/components/ProjectDangerZone";
 import TaskRow from "@/components/TaskRow";
 import ViewToggle from "@/components/ViewToggle";
+import ListFilter from "@/components/ListFilter";
+import SortMenu from "@/components/SortMenu";
+import { applyListView, parseListParams } from "@/lib/listView";
 import { loadLabelsByTask } from "@/lib/taskLabels";
 import type { Project, Task } from "@/lib/types";
 
@@ -16,11 +20,12 @@ export default async function ProjectPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ view?: string }>;
+  searchParams: Promise<{ view?: string; group?: string; quick?: string | string[]; sort?: string }>;
 }) {
   const { id } = await params;
-  const { view: viewParam } = await searchParams;
-  const view = viewParam === "board" ? "board" : "list";
+  const sp = await searchParams;
+  const view = sp.view === "board" ? "board" : "list";
+  const group = sp.group === "assignee" ? "assignee" : "status";
 
   const supabase = await createClient();
   const profile = await currentProfile(supabase);
@@ -44,34 +49,68 @@ export default async function ProjectPage({
   const canDelete = profile.role === "admin" || (project as Project).owner_id === profile.id;
   const basePath =`/projects/${(project as Project).id}`;
 
+  const names: Record<string, string> = Object.fromEntries(Object.entries(assignees).map(([pid, v]) => [pid, v.name]));
+  const listParams = parseListParams(sp);
+  const listTasks =
+    view === "board"
+      ? tasks
+      : applyListView(tasks, listParams, { meId: profile.id, today: new Date().toISOString().slice(0, 10), names });
+
+  let columns: { key: string; label: string; tasks: Task[] }[] = [];
+  if (view === "board") {
+    if (group === "assignee") {
+      const ids = [...new Set(tasks.map((t) => t.assignee_id).filter((a): a is string => !!a))];
+      columns = ids
+        .map((aid) => ({ key: aid, label: assignees[aid]?.name ?? "Unknown", tasks: tasks.filter((t) => t.assignee_id === aid) }))
+        .sort((a, b) => a.label.localeCompare(b.label));
+      const unassigned = tasks.filter((t) => !t.assignee_id);
+      if (unassigned.length > 0) columns.push({ key: "unassigned", label: "Unassigned", tasks: unassigned });
+    } else {
+      columns = STATUS_OPTIONS.map((o) => ({ key: o.value, label: o.label, tasks: tasks.filter((t) => t.status === o.value) }));
+    }
+  }
+
   return (
     <div>
       <Link href="/projects" className="link text-sm">All projects</Link>
       <div className="mt-1 flex items-center justify-between">
         <h1 className="text-2xl font-semibold">{(project as Project).name}</h1>
-        <ViewToggle basePath={basePath} view={view} />
+        <div className="flex items-center gap-3">
+          {view === "board" && <BoardGroupToggle basePath={basePath} group={group} />}
+          <ViewToggle basePath={basePath} view={view} />
+        </div>
       </div>
       <AddProjectTask projectId={id} assigneeId={profile.id} />
       {view === "board" ? (
         <div className="mt-6 flex gap-3 overflow-x-auto pb-2 md:gap-4">
-          {STATUS_OPTIONS.map((o) => (
+          {columns.map((c) => (
             <BoardColumn
-              key={o.value}
-              status={o.value}
-              tasks={tasks.filter((t) => t.status === o.value)}
+              key={c.key}
+              columnLabel={c.label}
+              tasks={c.tasks}
               assignees={assignees}
               labelsByTask={labelsByTask}
             />
           ))}
         </div>
-      ) : tasks.length === 0 ? (
-        <p className="mt-6 text-stone-600 dark:text-stone-300">No tasks in this project yet.</p>
       ) : (
-        <ul className="card mt-6 divide-y divide-stone-200 dark:divide-stone-700 px-4">
-          {tasks.map((t) => (
-            <TaskRow key={t.id} task={t} assignees={assignees} labels={labelsByTask[t.id]} />
-          ))}
-        </ul>
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <ListFilter basePath={basePath} active={[...listParams.quick]} />
+            <SortMenu basePath={basePath} current={listParams.sort} />
+          </div>
+          {listTasks.length === 0 ? (
+            <p className="mt-6 text-stone-600 dark:text-stone-300">
+              {tasks.length === 0 ? "No tasks in this project yet." : "No tasks match these filters."}
+            </p>
+          ) : (
+            <ul className="card mt-6 divide-y divide-stone-200 dark:divide-stone-700 px-4">
+              {listTasks.map((t) => (
+                <TaskRow key={t.id} task={t} assignees={assignees} labels={labelsByTask[t.id]} />
+              ))}
+            </ul>
+          )}
+        </>
       )}
       {canDelete && <ProjectDangerZone projectId={id} />}
     </div>

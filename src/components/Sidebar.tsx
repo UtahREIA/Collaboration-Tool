@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { Home, Bell, CheckSquare, FolderKanban, Trash2, Users, Settings, BarChart3, Search, CalendarDays } from "lucide-react";
+import { ChevronDown, ChevronRight, Home, Bell, CheckSquare, FolderKanban, Trash2, Users, Settings, BarChart3, Search, CalendarDays } from "lucide-react";
 
 const BASE = [
   { href: "/", label: "Home", Icon: Home },
@@ -14,8 +15,11 @@ const BASE = [
   { href: "/trash", label: "Trash", Icon: Trash2 },
 ];
 
-export default function Sidebar({ isAdmin, unread }: { isAdmin: boolean; unread?: number }) {
+type SidebarProject = { id: string; name: string };
+
+export default function Sidebar({ isAdmin, unread, projects = [] }: { isAdmin: boolean; unread?: number; projects?: SidebarProject[] }) {
   const path = usePathname();
+  const [projectsOpen, setProjectsOpen] = useState(path.startsWith("/projects"));
   const items = [
     ...BASE,
     ...(isAdmin ? [{ href: "/people", label: "People", Icon: Users }, { href: "/reports", label: "Reports", Icon: BarChart3 }] : []),
@@ -24,7 +28,42 @@ export default function Sidebar({ isAdmin, unread }: { isAdmin: boolean; unread?
   const active = (href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));
   return (
     <nav aria-label="Main" className="flex flex-col gap-1 px-2">
-      {items.map(({ href, label, Icon }) => (
+      {items.map(({ href, label, Icon }) =>
+        href === "/projects" ? (
+          <div key={href}>
+            <div className={`side-item${active(href) && path === href ? " side-item-active" : ""} !p-0`}>
+              <Link href={href} aria-current={path === href ? "page" : undefined} className="flex flex-1 items-center gap-2 px-3 py-2">
+                <Icon size={18} aria-hidden="true" /> {label}
+              </Link>
+              <button
+                type="button"
+                aria-label={projectsOpen ? "Collapse projects" : "Expand projects"}
+                aria-expanded={projectsOpen}
+                onClick={() => setProjectsOpen((o) => !o)}
+                className="mr-1 rounded-md p-1 hover:bg-stone-200 dark:hover:bg-stone-600"
+              >
+                {projectsOpen ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+              </button>
+            </div>
+            {projectsOpen && (
+              <div className="mt-1 flex flex-col gap-1 pl-6">
+                {projects.map((p) => {
+                  const on = path === `/projects/${p.id}` || path.startsWith(`/projects/${p.id}/`);
+                  return (
+                    <Link
+                      key={p.id}
+                      href={`/projects/${p.id}`}
+                      aria-current={on ? "page" : undefined}
+                      className={`side-item${on ? " side-item-active" : ""}`}
+                    >
+                      <span className="truncate">{p.name}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : (
         <Link
           key={href}
           href={href}
@@ -38,7 +77,8 @@ export default function Sidebar({ isAdmin, unread }: { isAdmin: boolean; unread?
             </span>
           ) : null}
         </Link>
-      ))}
+        ),
+      )}
     </nav>
   );
 }
