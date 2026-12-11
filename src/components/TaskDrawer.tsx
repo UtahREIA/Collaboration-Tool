@@ -9,7 +9,16 @@ export default function TaskDrawer({ children }: { children: React.ReactNode }) 
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") router.back();
+      if (e.key !== "Escape") return;
+      const t = e.target;
+      if (
+        t instanceof HTMLInputElement ||
+        t instanceof HTMLTextAreaElement ||
+        t instanceof HTMLSelectElement ||
+        (t instanceof HTMLElement && t.isContentEditable)
+      )
+        return;
+      router.back();
     };
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
@@ -26,6 +35,7 @@ export default function TaskDrawer({ children }: { children: React.ReactNode }) 
       <div
         role="dialog"
         aria-modal="true"
+        aria-label="Task details"
         className="absolute inset-y-0 right-0 w-full max-w-xl overflow-y-auto bg-white p-6 shadow-xl dark:bg-stone-900"
       >
         <button
