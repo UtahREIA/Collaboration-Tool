@@ -1,5 +1,14 @@
 import type { Metadata } from "next";
+import { Source_Serif_4 } from "next/font/google";
 import "./globals.css";
+
+// Editorial display serif for headings; body stays on the system sans stack.
+const displaySerif = Source_Serif_4({
+  subsets: ["latin"],
+  weight: ["600", "700"],
+  variable: "--font-display",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Utah REIA Task Manager",
@@ -8,7 +17,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={displaySerif.variable} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{

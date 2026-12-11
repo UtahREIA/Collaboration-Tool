@@ -26,12 +26,30 @@ type Props = {
   defaultAssigneeId: string;
   canDelete?: boolean;
   allLabels?: LabelOption[]; // create mode only: inline label picker
+  inModal?: boolean; // rendered inside the intercepting-route drawer
 };
 
 const field = "input mt-1";
 
-export default function TaskDialog({ task, people, projects, defaultAssigneeId, canDelete, allLabels }: Props) {
+export default function TaskDialog({ task, people, projects, defaultAssigneeId, canDelete, allLabels, inModal }: Props) {
   const router = useRouter();
+
+  // Dismiss on Cancel: from the drawer, return to the page it opened over
+  // (project page, board, My Tasks); as a standalone page, go to My Tasks.
+  function dismiss() {
+    if (inModal) router.back();
+    else router.push("/my-tasks");
+  }
+  // Dismiss after a successful change: refresh the underlying page first so its
+  // list reflects the edit, then close the drawer.
+  function dismissAfterChange() {
+    if (inModal) {
+      router.refresh();
+      router.back();
+    } else {
+      router.push("/my-tasks");
+    }
+  }
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   // Create-mode only: labels to link and subtasks to create with the new task.
@@ -74,7 +92,7 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId, 
           setError(result.error);
           return;
         }
-        router.push("/my-tasks");
+        dismissAfterChange();
       } catch {
         setError("Something went wrong. Please try again.");
       }
@@ -345,7 +363,7 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId, 
               )}
             </>
           )}
-          <button type="button" onClick={() => router.push("/my-tasks")} className="btn-secondary">Cancel</button>
+          <button type="button" onClick={dismiss} className="btn-secondary">Cancel</button>
         </div>
       </form>
     </div>
