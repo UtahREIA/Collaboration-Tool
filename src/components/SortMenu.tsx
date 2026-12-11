@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { SortKey } from "@/lib/listView";
 
@@ -25,15 +26,26 @@ export default function SortMenu({ basePath, current }: { basePath: string; curr
   }
 
   return (
-    <label className="mt-4 flex items-center gap-2 text-sm text-stone-600 dark:text-stone-300">
-      Sort
-      <select value={current} onChange={(e) => onChange(e.target.value)} className="btn-secondary">
-        {OPTIONS.map((o) => (
-          <option key={o.key} value={o.key}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+    <label className="flex items-center gap-2 text-sm text-stone-600 dark:text-stone-300">
+      <span className="font-medium">Sort:</span>
+      <span className="relative inline-block">
+        <select
+          value={current}
+          onChange={(e) => onChange(e.target.value)}
+          className="select min-w-[9rem]"
+          aria-label="Sort tasks by"
+        >
+          {OPTIONS.map((o) => (
+            <option key={o.key} value={o.key}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          aria-hidden
+          className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500 dark:text-stone-400"
+        />
+      </span>
     </label>
   );
 }

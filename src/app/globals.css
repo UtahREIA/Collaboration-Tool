@@ -2,44 +2,64 @@
 @tailwind components;
 @tailwind utilities;
 
-@layer components {
-  .card {
-    @apply rounded-lg border border-stone-200 bg-white shadow-sm transition-shadow hover:shadow-md dark:border-stone-700 dark:bg-stone-800;
+@layer base {
+  /* Editorial display serif for headings; a classic, timeless feel. */
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display), Georgia, "Times New Roman", serif;
+    letter-spacing: -0.01em;
   }
+}
+
+@layer components {
+  .font-display {
+    font-family: var(--font-display), Georgia, "Times New Roman", serif;
+  }
+  .card {
+    @apply rounded-sm border border-stone-200 bg-white shadow-sm transition-shadow hover:shadow dark:border-stone-700 dark:bg-stone-800;
+  }
+  /* Muted-gold accent, squared corners — classic editorial restyle. */
   .btn-primary {
-    @apply inline-flex items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium text-white
-           bg-amber-600 transition-colors hover:bg-amber-700
-           focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2
-           disabled:opacity-50 dark:bg-amber-500 dark:hover:bg-amber-400 dark:focus-visible:ring-offset-stone-900;
+    @apply inline-flex items-center justify-center rounded-sm px-3 py-1.5 text-sm font-medium text-white
+           bg-amber-700 transition-colors hover:bg-amber-800
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2
+           disabled:opacity-50 dark:bg-amber-600 dark:hover:bg-amber-500 dark:focus-visible:ring-offset-stone-900;
   }
   .btn-secondary {
-    @apply inline-flex items-center justify-center rounded-md border border-stone-300 px-3 py-1.5 text-sm
+    @apply inline-flex items-center justify-center rounded-sm border border-stone-300 bg-white px-3 py-1.5 text-sm
            font-medium text-stone-700 transition-colors hover:bg-stone-100
-           focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2
-           disabled:opacity-50 dark:border-stone-600 dark:text-stone-200 dark:hover:bg-stone-700 dark:focus-visible:ring-offset-stone-900;
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2
+           disabled:opacity-50 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-200 dark:hover:bg-stone-700 dark:focus-visible:ring-offset-stone-900;
   }
   .input {
-    @apply block w-full rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-stone-900 shadow-sm
-           transition-colors placeholder:text-stone-400 focus:border-amber-500 focus:outline-none
-           focus:ring-1 focus:ring-amber-500 dark:border-stone-600 dark:bg-stone-700 dark:text-stone-100 dark:placeholder:text-stone-400;
+    @apply block w-full rounded-sm border border-stone-300 bg-white px-2.5 py-1.5 text-stone-900 shadow-sm
+           transition-colors placeholder:text-stone-400 focus:border-amber-600 focus:outline-none
+           focus:ring-1 focus:ring-amber-600 dark:border-stone-600 dark:bg-stone-700 dark:text-stone-100 dark:placeholder:text-stone-400;
+  }
+  /* Native select, styled to match .input with room for a custom chevron. */
+  .select {
+    @apply w-full cursor-pointer appearance-none rounded-sm border border-stone-300 bg-white py-1.5 pl-2.5 pr-8
+           text-sm text-stone-900 shadow-sm transition-colors focus:border-amber-600 focus:outline-none
+           focus:ring-1 focus:ring-amber-600 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100;
   }
   .nav-tab {
-    @apply rounded-md px-2.5 py-1.5 text-sm font-medium text-stone-600 transition-colors
+    @apply rounded-sm px-2.5 py-1.5 text-sm font-medium text-stone-600 transition-colors
            hover:bg-stone-100 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-700 dark:hover:text-white;
   }
   .nav-tab-active {
-    @apply bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300;
+    @apply bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300;
   }
   .link {
-    @apply text-amber-600 transition-colors hover:text-amber-700 hover:underline dark:text-amber-400 dark:hover:text-amber-300;
+    @apply text-amber-700 transition-colors hover:text-amber-800 hover:underline dark:text-amber-400 dark:hover:text-amber-300;
   }
   .hero-gradient {
-    @apply bg-gradient-to-r from-amber-500 to-orange-500 text-white;
+    @apply bg-gradient-to-r from-amber-700 to-amber-900 text-white;
   }
   .side-item {
-    @apply flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-700 dark:hover:text-white;
+    @apply flex items-center gap-3 rounded-sm px-3 py-2 text-sm font-medium text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-700 dark:hover:text-white;
   }
   .side-item-active {
-    @apply bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300;
+    @apply bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300;
   }
 }

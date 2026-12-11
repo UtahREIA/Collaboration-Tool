@@ -95,7 +95,7 @@ export default async function ProjectPage({
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <ListFilter basePath={basePath} active={[...listParams.quick]} />
             <SortMenu basePath={basePath} current={listParams.sort} />
           </div>
