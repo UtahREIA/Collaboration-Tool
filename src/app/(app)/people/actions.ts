@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { currentProfile } from "@/lib/auth";
 import { sendMail } from "@/lib/email";
 import { inviteEmailContent } from "@/lib/invite";
+import { resetEmailContent } from "@/lib/reset";
 
 export type ActionResult = { ok: true } | { error: string };
 
@@ -56,6 +58,48 @@ export async function invitePerson(rawEmail: string): Promise<ActionResult> {
     await sendMail({ to: email, ...inviteEmailContent(email, appUrl) });
   } catch {
     return { error: SEND_FAILED };
+  }
+  return { ok: true };
+}
+
+/**
+ * Admin-triggered password reset. Generates a Supabase recovery token server-side
+ * (service role) and emails the member a branded link to our own /reset page.
+ * The token travels in the link — no PKCE verifier is stored in any browser — so the
+ * link opens and works on ANY device (laptop, phone, tablet), which is the requirement.
+ */
+export async function sendPasswordReset(profileId: string): Promise<ActionResult> {
+  const gate = await requireAdmin();
+  if ("error" in gate) return gate;
+  if (typeof profileId !== "string" || !UUID_RE.test(profileId)) return { error: "Invalid id" };
+
+  const { data: profile, error: pErr } = await gate.supabase
+    .from("profiles")
+    .select("email, full_name")
+    .eq("id", profileId)
+    .maybeSingle();
+  if (pErr) return { error: "Could not look up that member." };
+  if (!profile?.email) return { error: "Member not found." };
+
+  const appUrl = (process.env.APP_URL ?? "").trim();
+  if (!appUrl) return { error: "Reset link couldn't be built: APP_URL is not set." };
+  const base = appUrl.replace(/\/$/, "");
+
+  const admin = createAdminClient();
+  const { data: linkData, error: linkErr } = await admin.auth.admin.generateLink({
+    type: "recovery",
+    email: profile.email,
+  });
+  if (linkErr || !linkData?.properties?.hashed_token) {
+    // Most common cause: the person was invited but hasn't signed up yet (no auth user).
+    return { error: "Couldn't create a reset link. If this person hasn't finished signing up, send them an invite instead." };
+  }
+
+  const link = `${base}/reset?token_hash=${encodeURIComponent(linkData.properties.hashed_token)}`;
+  try {
+    await sendMail({ to: profile.email, ...resetEmailContent(link, base, profile.full_name) });
+  } catch {
+    return { error: "Reset link created, but the email couldn't be sent. Try again in a moment." };
   }
   return { ok: true };
 }

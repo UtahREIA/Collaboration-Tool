@@ -11,12 +11,13 @@ import ThemeToggle from "@/components/ThemeToggle";
 type Props = {
   isAdmin: boolean;
   unread: number;
+  projects: { id: string; name: string }[];
   profile: { full_name: string | null; email: string; avatar_url: string | null };
   signOut: () => void;
   children: React.ReactNode;
 };
 
-export default function AppShell({ isAdmin, unread, profile, signOut, children }: Props) {
+export default function AppShell({ isAdmin, unread, projects, profile, signOut, children }: Props) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
 
@@ -35,7 +36,7 @@ export default function AppShell({ isAdmin, unread, profile, signOut, children }
   const sidebar = (
     <>
       <div className="flex items-center gap-2 px-4 py-4">{logo}</div>
-      <Sidebar isAdmin={isAdmin} unread={unread} />
+      <Sidebar isAdmin={isAdmin} unread={unread} projects={projects} />
       <div className="mt-auto border-t border-stone-200 p-3 dark:border-stone-700">
         <Link href="/settings" className="mb-2 flex items-center gap-2 rounded-md p-2 hover:bg-stone-100 dark:hover:bg-stone-700">
           <Avatar url={profile.avatar_url} name={profile.full_name} email={profile.email} size={32} />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { invitePerson, setRole, setActive, cancelInvite, type ActionResult } from "./actions";
+import { invitePerson, setRole, setActive, cancelInvite, sendPasswordReset, type ActionResult } from "./actions";
 
 function useRun() {
   const [pending, start] = useTransition();
@@ -59,7 +59,13 @@ export function PersonControls({ id, role, active, isSelf }: { id: string; role:
         className="btn-secondary !px-2 !py-1 text-xs">
         {active ? "Deactivate" : "Reactivate"}
       </button>
-      {msg && <span role="alert" className="text-xs text-red-600 dark:text-red-400">{msg.text}</span>}
+      <button type="button" disabled={pending}
+        title="Email this person a link to reset their password (works on any device)"
+        onClick={() => run(() => sendPasswordReset(id), "Reset link sent.")}
+        className="btn-secondary !px-2 !py-1 text-xs">
+        Send reset link
+      </button>
+      {msg && <span role={msg.kind === "error" ? "alert" : "status"} className={`text-xs ${msg.kind === "error" ? "text-red-600 dark:text-red-400" : "text-green-700 dark:text-green-400"}`}>{msg.text}</span>}
     </div>
   );
 }

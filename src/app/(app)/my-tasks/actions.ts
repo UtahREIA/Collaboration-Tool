@@ -6,7 +6,7 @@ import { currentProfile } from "@/lib/auth";
 import type { Priority, Status } from "@/lib/types";
 import { sendMail } from "@/lib/email";
 import { parseMentions, type MentionablePerson } from "@/lib/mentions";
-import { sanitizeWeekdays, RULES, type Rule } from "@/lib/recurrence";
+import { sanitizeWeekdays, RULES, type Rule, type CustomUnit } from "@/lib/recurrence";
 
 // Expected failures are RETURNED (thrown messages are replaced by a digest in production builds).
 export type ActionResult = { ok: true } | { error: string };
@@ -37,7 +37,13 @@ function cleanTitle(title: string | undefined): string | null {
 export type CreateExtras = {
   labelIds?: string[];
   subtasks?: string[];
-  recurrence?: { rule: Rule; weekdays: number[]; next_due: string | null };
+  recurrence?: {
+    rule: Rule;
+    weekdays: number[];
+    next_due: string | null;
+    interval_n?: number;
+    interval_unit?: CustomUnit;
+  };
 };
 
 // createTask returns the new task's id so the form can open the task afterwards.
@@ -91,12 +97,10 @@ export async function createTask(input: TaskInput, extras?: CreateExtras): Promi
   }
   const rec = extras?.recurrence;
   if (rec && RULES.includes(rec.rule) && rec.rule !== "none" && rec.next_due) {
-    await supabase.from("task_recurrence").insert({
-      task_id: newId,
-      rule: rec.rule,
-      weekdays: rec.rule === "weekly" ? sanitizeWeekdays(rec.weekdays) : null,
-      next_due: rec.next_due,
-    });
+    const fields = recurrenceFields(rec);
+    if (!("error" in fields)) {
+      await supabase.from("task_recurrence").insert({ task_id: newId, next_due: rec.next_due, ...fields });
+    }
   }
 
   revalidatePath("/my-tasks");
@@ -271,19 +275,96 @@ async function write(id: string, patch: Record<string, unknown>): Promise<Action
   return { ok: true };
 }
 
+export async function addDependency(taskId: string, dependsOnId: string): Promise<ActionResult> {
+  if (!UUID_RE.test(taskId) || !UUID_RE.test(dependsOnId)) return { error: "Invalid task." };
+  if (taskId === dependsOnId) return { error: "A task can't depend on itself." };
+  const supabase = await createClient();
+  const profile = await currentProfile(supabase);
+  if (!profile) return { error: "You are signed out. Please sign in again." };
+  // Direct reverse edge (B already depends on A) would be a 2-cycle.
+  const { data: reverse, error: reverseError } = await supabase
+    .from("task_dependencies")
+    .select("task_id")
+    .eq("task_id", dependsOnId)
+    .eq("depends_on_task_id", taskId)
+    .maybeSingle();
+  if (reverseError) return { error: "Couldn't add the dependency." };
+  if (reverse) return { error: "That task already depends on this one." };
+  const { error } = await supabase.from("task_dependencies").insert({ task_id: taskId, depends_on_task_id: dependsOnId });
+  if (error) {
+    if (error.code === "23505") return { error: "That dependency already exists." };
+    return { error: "Couldn't add the dependency." };
+  }
+  revalidatePath(`/my-tasks/${taskId}`);
+  revalidatePath(`/my-tasks/${dependsOnId}`);
+  return { ok: true };
+}
+
+export async function removeDependency(taskId: string, dependsOnId: string): Promise<ActionResult> {
+  if (!UUID_RE.test(taskId) || !UUID_RE.test(dependsOnId)) return { error: "Invalid task." };
+  const supabase = await createClient();
+  const profile = await currentProfile(supabase);
+  if (!profile) return { error: "You are signed out. Please sign in again." };
+  const { error } = await supabase
+    .from("task_dependencies")
+    .delete()
+    .eq("task_id", taskId)
+    .eq("depends_on_task_id", dependsOnId);
+  if (error) return { error: "Couldn't remove the dependency." };
+  revalidatePath(`/my-tasks/${taskId}`);
+  revalidatePath(`/my-tasks/${dependsOnId}`);
+  return { ok: true };
+}
+
+const CUSTOM_UNITS: CustomUnit[] = ["day", "week", "month"];
+
+/** Validate + normalize recurrence columns. Interval columns are null for non-custom rules;
+ *  weekdays are kept only for weekly or custom-by-week. */
+function recurrenceFields(input: {
+  rule: Rule;
+  weekdays: number[];
+  interval_n?: number;
+  interval_unit?: CustomUnit;
+}):
+  | { rule: Rule; weekdays: number[] | null; interval_n: number | null; interval_unit: CustomUnit | null }
+  | { error: string } {
+  if (input.rule === "custom") {
+    const n = input.interval_n;
+    if (!input.interval_unit || !CUSTOM_UNITS.includes(input.interval_unit)) {
+      return { error: "Pick day, week or month for the custom repeat." };
+    }
+    if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > 365) {
+      return { error: "Custom repeat interval must be between 1 and 365." };
+    }
+    return {
+      rule: "custom",
+      weekdays: input.interval_unit === "week" ? sanitizeWeekdays(input.weekdays) : null,
+      interval_n: n,
+      interval_unit: input.interval_unit,
+    };
+  }
+  return {
+    rule: input.rule,
+    weekdays: input.rule === "weekly" ? sanitizeWeekdays(input.weekdays) : null,
+    interval_n: null,
+    interval_unit: null,
+  };
+}
+
 export async function setRecurrence(
   taskId: string,
-  input: { rule: Rule; weekdays: number[]; next_due: string | null },
+  input: { rule: Rule; weekdays: number[]; next_due: string | null; interval_n?: number; interval_unit?: CustomUnit },
 ): Promise<ActionResult> {
   const supabase = await createClient();
   const profile = await currentProfile(supabase);
   if (!profile) return { error: "You are signed out. Please sign in again." };
   if (!RULES.includes(input.rule)) return { error: "Invalid repeat option." };
   if (input.rule !== "none" && !input.next_due) return { error: "Pick the next date for the repeat." };
+  const fields = recurrenceFields(input);
+  if ("error" in fields) return { error: fields.error };
   const row = {
     task_id: taskId,
-    rule: input.rule,
-    weekdays: input.rule === "weekly" ? sanitizeWeekdays(input.weekdays) : null,
+    ...fields,
     next_due: input.rule === "none" ? null : input.next_due,
   };
   const { error } = await supabase.from("task_recurrence").upsert(row, { onConflict: "task_id" }).select("task_id");

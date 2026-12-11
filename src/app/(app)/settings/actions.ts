@@ -1,10 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { createClient as createStatelessClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { currentProfile } from "@/lib/auth";
 import { validateAvatar } from "@/lib/avatar";
+import { sendMail } from "@/lib/email";
 
 export type ActionResult = { ok: true } | { error: string };
 
@@ -38,15 +40,51 @@ export async function updateMyProfile(input: {
   return { ok: true };
 }
 
-export async function changePassword(newPassword: string, confirm: string): Promise<ActionResult> {
-  if (typeof newPassword !== "string" || newPassword.length < 8) return { error: "Password must be at least 8 characters." };
-  if (newPassword !== confirm) return { error: "Passwords do not match." };
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+  confirm: string,
+): Promise<ActionResult> {
+  if (typeof currentPassword !== "string" || currentPassword.length === 0) return { error: "Enter your current password." };
+  if (typeof newPassword !== "string" || newPassword.length < 8) return { error: "New password must be at least 8 characters." };
+  if (newPassword !== confirm) return { error: "New passwords do not match." };
+  if (newPassword === currentPassword) return { error: "New password must be different from your current one." };
+
   const supabase = await createClient();
+  const { data: userData } = await supabase.auth.getUser();
+  const email = userData?.user?.email;
+  if (!email) return { error: SIGNED_OUT };
+
   const profile = await currentProfile(supabase);
   if (!profile) return { error: SIGNED_OUT };
   if (!profile.active) return { error: INACTIVE };
+
+  // Re-authenticate: verify the CURRENT password before allowing a change, so a stolen/unattended
+  // session can't take over the account. Done on a throwaway client with no session persistence,
+  // so this verification never touches the caller's own session cookies.
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !anon) return { error: "Sign-in is not configured." };
+  const verifier = createStatelessClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { error: verifyErr } = await verifier.auth.signInWithPassword({ email, password: currentPassword });
+  if (verifyErr) return { error: "Your current password is incorrect." };
+
   const { error } = await supabase.auth.updateUser({ password: newPassword });
   if (error) return { error: error.message };
+
+  // Best-effort security notification; a send failure must not fail the password change.
+  try {
+    const when = new Date().toUTCString();
+    await sendMail({
+      to: email,
+      subject: "Your Utah REIA Task Manager password was changed",
+      text: `Your account password was changed on ${when}.\n\nIf you did not do this, your account may be compromised — reset your password right away and tell an admin.`,
+      html: `<p>Your account password was changed on <strong>${when}</strong>.</p><p>If you did not do this, your account may be compromised — reset your password right away and tell an admin.</p>`,
+    });
+  } catch {
+    // ignore: the change already succeeded
+  }
+
   return { ok: true };
 }
 

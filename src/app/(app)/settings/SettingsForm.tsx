@@ -156,6 +156,7 @@ export function ProfileSection({ defaults }: { defaults: { full_name: string; pr
 }
 
 export function PasswordSection() {
+  const [current, setCurrent] = useState("");
   const [pw, setPw] = useState("");
   const [confirm, setConfirm] = useState("");
   const { pending, msg, run } = useRun();
@@ -167,12 +168,13 @@ export function PasswordSection() {
         onSubmit={(e) => {
           e.preventDefault();
           run(async () => {
-            const r = await changePassword(pw, confirm);
-            if ("ok" in r) { setPw(""); setConfirm(""); }
+            const r = await changePassword(current, pw, confirm);
+            if ("ok" in r) { setCurrent(""); setPw(""); setConfirm(""); }
             return r;
           }, "Password changed.");
         }}
       >
+        <PasswordField id="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} placeholder="Current password" required autoComplete="current-password" />
         <PasswordField id="new-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="New password" required minLength={8} autoComplete="new-password" />
         <PasswordField id="confirm-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="Confirm new password" required minLength={8} autoComplete="new-password" />
         <div>

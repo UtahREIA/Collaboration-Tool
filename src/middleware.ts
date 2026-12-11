@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/signup"];
+const PUBLIC_PATHS = ["/login", "/signup", "/reset"];
 
 /**
  * Refreshes the Supabase session cookie and redirects signed-out users to /login.
@@ -53,6 +53,8 @@ export async function middleware(request: NextRequest) {
 }
 
 // Must stay an inline literal (Next statically analyzes it). `\\.` = literal dot before the extension.
+// `api` is excluded: API routes authenticate themselves (bearer / shared-secret, constant-time) and are
+// called by machines with no session cookie — they must NOT be redirected to /login by this middleware.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
 };

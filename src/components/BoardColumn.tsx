@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { setStatus } from "@/app/(app)/my-tasks/actions";
@@ -9,20 +9,21 @@ import type { Status, Task } from "@/lib/types";
 import PriorityBadge from "./PriorityBadge";
 import Avatar from "./Avatar";
 import LabelChips from "./LabelChips";
+import TaskCheckbox from "./TaskCheckbox";
 import type { Label } from "@/lib/taskLabels";
 
 type Props = {
-  status: Status;
+  columnLabel: string;
   tasks: Task[];
   assignees: Record<string, { name: string; avatar_url: string | null }>;
   labelsByTask?: Record<string, Label[]>;
 };
 
-export default function BoardColumn({ status, tasks, assignees, labelsByTask }: Props) {
+export default function BoardColumn({ columnLabel, tasks, assignees, labelsByTask }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const label = STATUS_OPTIONS.find((o) => o.value === status)!.label;
+  const headingId = `col-${useId()}`;
 
   function move(id: string, next: Status) {
     setError(null);
@@ -38,13 +39,16 @@ export default function BoardColumn({ status, tasks, assignees, labelsByTask }: 
   }
 
   return (
-    <section aria-labelledby={`col-${status}`} className="min-w-[16rem] flex-1 rounded-lg border border-stone-200 bg-stone-100 p-3 dark:border-stone-700 dark:bg-stone-900/50">
-      <h2 id={`col-${status}`} className="font-semibold">{label}</h2>
+    <section aria-labelledby={headingId} className="min-w-[16rem] flex-1 rounded-lg border border-stone-200 bg-stone-100 p-3 dark:border-stone-700 dark:bg-stone-900/50">
+      <h2 id={headingId} className="font-semibold">{columnLabel}</h2>
       {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
       <ul className="mt-2 space-y-2">
         {tasks.map((t) => (
           <li key={t.id} className="card p-2 transition-shadow hover:shadow-md">
-            <Link href={`/my-tasks/${t.id}`} className="link font-medium">{t.title}</Link>
+            <div className="flex items-center gap-1.5">
+              <TaskCheckbox taskId={t.id} status={t.status} size={16} />
+              <Link href={`/my-tasks/${t.id}`} className="link font-medium">{t.title}</Link>
+            </div>
             <div className="mt-1 empty:hidden"><LabelChips labels={labelsByTask?.[t.id]} /></div>
             <div className="mt-1 flex items-center gap-2 text-sm text-stone-600 dark:text-stone-300">
               <PriorityBadge priority={t.priority} />

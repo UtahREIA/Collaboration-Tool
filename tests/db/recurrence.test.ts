@@ -29,7 +29,12 @@ describe("generate_due_recurrences", () => {
     await db.query("rollback");
   });
 
-  async function seed(rule: string, weekdays: number[] | null, nextDue: string) {
+  async function seed(
+    rule: string,
+    weekdays: number[] | null,
+    nextDue: string,
+    interval?: { n: number; unit: string },
+  ) {
     const person = (await db.query("select id from profiles limit 1")).rows[0].id;
     const { rows } = await db.query(
       `insert into tasks (title, description, assignee_id, priority, status, due_date, created_by, completed_at, archived)
@@ -37,12 +42,10 @@ describe("generate_due_recurrences", () => {
       [person, nextDue],
     );
     const id = rows[0].id as string;
-    await db.query("insert into task_recurrence (task_id, rule, weekdays, next_due) values ($1,$2,$3,$4)", [
-      id,
-      rule,
-      weekdays,
-      nextDue,
-    ]);
+    await db.query(
+      "insert into task_recurrence (task_id, rule, weekdays, next_due, interval_n, interval_unit) values ($1,$2,$3,$4,$5,$6)",
+      [id, rule, weekdays, nextDue, interval?.n ?? null, interval?.unit ?? null],
+    );
     return { id, person };
   }
   const generate = async (d: string) =>
@@ -135,6 +138,36 @@ describe("generate_due_recurrences", () => {
     expect(await generate("2026-12-15")).toBe(1);
     expect((await nextDue(id)).n).toBe("2027-01-15");
     expect((await clones(id))[0].due).toBe("2026-12-15");
+  });
+
+  it("yearly advances +1 year", async () => {
+    const { id } = await seed("yearly", null, "2026-12-15");
+    expect(await generate("2026-12-15")).toBe(1);
+    expect((await nextDue(id)).n).toBe("2027-12-15");
+    expect((await clones(id))[0].due).toBe("2026-12-15");
+    expect(await generate("2026-12-15")).toBe(0);
+  });
+
+  it("custom every 2 weeks (no weekdays) advances +14 days", async () => {
+    const { id } = await seed("custom", null, MON, { n: 2, unit: "week" });
+    expect(await generate(MON)).toBe(1);
+    expect((await nextDue(id)).n).toBe("2026-12-21");
+  });
+
+  it("custom every 3 days advances +3 days", async () => {
+    const { id } = await seed("custom", null, MON, { n: 3, unit: "day" });
+    expect(await generate(MON)).toBe(1);
+    expect((await nextDue(id)).n).toBe("2026-12-10");
+  });
+
+  it("custom every 1 month on Jan 31 advances without error", async () => {
+    const { id } = await seed("custom", null, "2027-01-31", { n: 1, unit: "month" });
+    expect(await generate("2027-01-31")).toBe(1);
+    expect((await nextDue(id)).n).toBe("2027-02-28");
+  });
+
+  it("custom rule requires a valid interval (check constraint)", async () => {
+    await expect(seed("custom", null, MON)).rejects.toThrow();
   });
 
   it("is not executable by anon or authenticated", async () => {
