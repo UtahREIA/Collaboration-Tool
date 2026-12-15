@@ -76,7 +76,7 @@ export default function LoginPage() {
             height={56}
             className="h-14 w-14 rounded-xl object-contain shadow-sm ring-1 ring-stone-200 dark:ring-stone-700"
           />
-          <h1 className="font-display mt-4 text-3xl font-bold tracking-tight">Welcome to Utah REIA Task Manager</h1>
+          <h1 className="font-display mt-4 text-3xl font-bold tracking-tight">Welcome to Blueprint</h1>
           <p className="mt-2 text-sm text-stone-600 dark:text-stone-300">Your team&rsquo;s projects and tasks, all in one place.</p>
         </div>
 

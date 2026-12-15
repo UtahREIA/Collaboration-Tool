@@ -11,8 +11,8 @@ const displaySerif = Source_Serif_4({
 });
 
 export const metadata: Metadata = {
-  title: "Utah REIA Task Manager",
-  description: "Utah REIA team task and project manager",
+  title: "Blueprint",
+  description: "Blueprint, the Utah REIA team task and project manager",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

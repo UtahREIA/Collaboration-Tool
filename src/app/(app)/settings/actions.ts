@@ -77,7 +77,7 @@ export async function changePassword(
     const when = new Date().toUTCString();
     await sendMail({
       to: email,
-      subject: "Your Utah REIA Task Manager password was changed",
+      subject: "Your Blueprint password was changed",
       text: `Your account password was changed on ${when}.\n\nIf you did not do this, your account may be compromised — reset your password right away and tell an admin.`,
       html: `<p>Your account password was changed on <strong>${when}</strong>.</p><p>If you did not do this, your account may be compromised — reset your password right away and tell an admin.</p>`,
     });
