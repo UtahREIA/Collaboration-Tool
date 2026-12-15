@@ -86,7 +86,7 @@ export default function AppShell({ isAdmin, unread, projects, profile, signOut, 
             </aside>
           </div>
         )}
-        <main className="min-w-0 flex-1 p-4 md:p-6">{children}</main>
+        <main className="app-canvas min-w-0 flex-1 p-4 md:p-6">{children}</main>
       </div>
     </div>
   );
