@@ -30,12 +30,12 @@ export default async function PeoplePage() {
         <h2 className="mb-2 font-medium">Team</h2>
         <ul className="card divide-y divide-stone-200 dark:divide-stone-700">
           {(people ?? []).map((p) => (
-            <li key={p.id} className="flex items-center justify-between gap-4 p-3 text-sm">
-              <div className="flex items-center gap-3">
+            <li key={p.id} className="flex flex-col gap-3 p-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+              <div className="flex min-w-0 items-center gap-3">
                 <Avatar url={p.avatar_url} name={p.full_name} email={p.email} size={32} />
-                <div>
+                <div className="min-w-0">
                 <div className="font-medium">{p.full_name}{p.id === me.id && " (you)"}</div>
-                <div className="text-gray-600 dark:text-stone-300">{p.email} · {p.role} · {p.active ? "active" : "inactive"}</div>
+                <div className="break-words text-gray-600 dark:text-stone-300">{p.email} · {p.role} · {p.active ? "active" : "inactive"}</div>
                 </div>
               </div>
               <PersonControls id={p.id} role={p.role} active={p.active} isSelf={p.id === me.id} />
@@ -49,9 +49,9 @@ export default async function PeoplePage() {
         {pending.length === 0 ? <p className="text-sm text-gray-600 dark:text-stone-300">None.</p> : (
           <ul className="card divide-y divide-stone-200 dark:divide-stone-700">
             {pending.map((i) => (
-              <li key={i.email} className="flex items-center justify-between gap-4 p-3 text-sm">
-                <div>
-                  <div>{i.email}</div>
+              <li key={i.email} className="flex flex-col gap-2 p-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                <div className="min-w-0">
+                  <div className="break-words">{i.email}</div>
                   <div className="text-gray-600 dark:text-stone-300">Invited {new Date(i.created_at).toLocaleDateString()}</div>
                 </div>
                 <InviteRowControls email={i.email} />

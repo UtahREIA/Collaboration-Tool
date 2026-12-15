@@ -28,8 +28,8 @@ export default function AppShell({ isAdmin, unread, projects, profile, signOut, 
   const logo = (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/utah-reia-logo.png" alt="Utah REIA Task Manager" width={32} height={32} className="h-8 w-8 shrink-0 rounded-lg object-contain" />
-      <span className="font-semibold leading-tight">Utah REIA Task Manager</span>
+      <img src="/logo.png" alt="Blueprint" width={32} height={32} className="h-8 w-8 shrink-0 rounded-lg object-contain" />
+      <span className="font-semibold leading-tight">Blueprint</span>
     </>
   );
 
@@ -54,6 +54,18 @@ export default function AppShell({ isAdmin, unread, projects, profile, signOut, 
 
   return (
     <div className="flex min-h-screen">
+      {/* Ambient editorial background, shared with the login page: soft amber glows + a faint dot grid. Decorative. */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10">
+        <div className="absolute -right-40 -top-40 h-[30rem] w-[30rem] rounded-full bg-amber-500/10 blur-3xl dark:bg-amber-600/10" />
+        <div className="absolute -bottom-48 -left-32 h-[32rem] w-[32rem] rounded-full bg-amber-700/5 blur-3xl dark:bg-amber-500/5" />
+        <div
+          className="absolute inset-0"
+          style={{
+            backgroundImage: "radial-gradient(rgba(180,150,90,0.08) 1px, transparent 1px)",
+            backgroundSize: "24px 24px",
+          }}
+        />
+      </div>
       <aside className="hidden w-60 shrink-0 flex-col border-r border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-800 md:flex">
         {sidebar}
       </aside>
