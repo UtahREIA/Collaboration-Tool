@@ -37,8 +37,8 @@ export function InviteForm() {
       className="flex flex-col gap-2"
     >
       <div className="flex gap-2">
-        <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Personal email" aria-label="Invite email" className="input w-72 text-sm" />
-        <button type="submit" disabled={pending} className="btn-primary">Invite</button>
+        <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Personal email" aria-label="Invite email" className="input min-w-0 flex-1 text-sm sm:w-72 sm:flex-none" />
+        <button type="submit" disabled={pending} className="btn-primary shrink-0">Invite</button>
       </div>
       {msg && <p role={msg.kind === "error" ? "alert" : "status"} className={`text-sm ${msg.kind === "error" ? "text-red-600 dark:text-red-400" : "text-green-700 dark:text-green-400"}`}>{msg.text}</p>}
     </form>
@@ -48,7 +48,7 @@ export function InviteForm() {
 export function PersonControls({ id, role, active, isSelf }: { id: string; role: string; active: boolean; isSelf: boolean }) {
   const { pending, msg, run } = useRun();
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2 sm:justify-end">
       <button type="button" disabled={isSelf || pending} title={isSelf ? "You can't change your own role" : undefined}
         onClick={() => run(() => setRole(id, role === "admin" ? "member" : "admin"))}
         className="btn-secondary !px-2 !py-1 text-xs">
