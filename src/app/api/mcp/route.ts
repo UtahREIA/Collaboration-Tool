@@ -1,0 +1,189 @@
+import { createMcpHandler, withMcpAuth } from "mcp-handler";
+import type { AuthInfo } from "@modelcontextprotocol/server";
+import { timingSafeEqual } from "node:crypto";
+import { z } from "zod";
+import {
+  ToolError,
+  listPeople,
+  listProjects,
+  listTasks,
+  searchTasks,
+  getTask,
+  createTask,
+  updateTask,
+  completeTask,
+  addComment,
+} from "@/lib/mcp/tasks";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+const statusEnum = z.enum(["todo", "in_progress", "done"]);
+const priorityEnum = z.enum(["high", "medium", "low"]);
+
+function ok(data: unknown) {
+  return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] };
+}
+
+function fail(e: unknown) {
+  // Only surface our own actionable messages; never leak internal errors (public repo).
+  const message = e instanceof ToolError ? e.message : "The task manager could not complete this request. Please try again.";
+  return { content: [{ type: "text" as const, text: `Error: ${message}` }], isError: true as const };
+}
+
+async function run(fn: () => Promise<unknown>) {
+  try {
+    return ok(await fn());
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+const baseHandler = createMcpHandler(
+  (server) => {
+    server.registerTool(
+      "list_projects",
+      {
+        title: "List projects",
+        description: "List all active projects with their id, name, and description.",
+        inputSchema: z.object({}),
+      },
+      async () => run(() => listProjects()),
+    );
+
+    server.registerTool(
+      "list_people",
+      {
+        title: "List people",
+        description: "List all active team members with their id, name, and email. Use this to resolve an assignee by name.",
+        inputSchema: z.object({}),
+      },
+      async () => run(() => listPeople()),
+    );
+
+    server.registerTool(
+      "list_tasks",
+      {
+        title: "List tasks",
+        description:
+          "List tasks with optional filters. Filter by project (name or id), assignee (name, email, or id), status, priority, a due-date range, or a title search. Returns up to `limit` tasks (default 50, max 200), newest first. Archived tasks are excluded.",
+        inputSchema: z.object({
+          project: z.string().optional().describe("Project name or id"),
+          assignee: z.string().optional().describe("Assignee name, email, or id"),
+          status: statusEnum.optional(),
+          priority: priorityEnum.optional(),
+          due_before: z.string().optional().describe("Only tasks due on or before this date (YYYY-MM-DD)"),
+          due_after: z.string().optional().describe("Only tasks due on or after this date (YYYY-MM-DD)"),
+          query: z.string().optional().describe("Case-insensitive match on the task title"),
+          limit: z.number().int().min(1).max(200).optional(),
+        }),
+      },
+      async (args) => run(() => listTasks(args)),
+    );
+
+    server.registerTool(
+      "search_tasks",
+      {
+        title: "Search tasks",
+        description: "Full-text search across task titles and descriptions. Returns up to `limit` matches (default 50, max 200).",
+        inputSchema: z.object({
+          query: z.string().min(1).describe("Text to search for in task title or description"),
+          limit: z.number().int().min(1).max(200).optional(),
+        }),
+      },
+      async ({ query, limit }) => run(() => searchTasks(query, limit)),
+    );
+
+    server.registerTool(
+      "get_task",
+      {
+        title: "Get task",
+        description: "Get one task by id, including its comments and subtasks.",
+        inputSchema: z.object({ task_id: z.string().describe("The task's id (UUID)") }),
+      },
+      async ({ task_id }) => run(() => getTask(task_id)),
+    );
+
+    server.registerTool(
+      "create_task",
+      {
+        title: "Create task",
+        description:
+          "Create a new task. Only `title` is required. `project` and `assignee` accept a name, email, or id and are resolved automatically.",
+        inputSchema: z.object({
+          title: z.string().min(1),
+          description: z.string().optional(),
+          project: z.string().optional().describe("Project name or id"),
+          assignee: z.string().optional().describe("Assignee name, email, or id"),
+          priority: priorityEnum.optional().describe("Defaults to medium"),
+          status: statusEnum.optional().describe("Defaults to todo"),
+          due_date: z.string().optional().describe("Due date (YYYY-MM-DD)"),
+        }),
+      },
+      async (args) => run(() => createTask(args)),
+    );
+
+    server.registerTool(
+      "update_task",
+      {
+        title: "Update task",
+        description:
+          "Update fields on an existing task. Pass `task_id` plus only the fields to change. Pass null for project, assignee, or due_date to clear them.",
+        inputSchema: z.object({
+          task_id: z.string().describe("The task's id (UUID)"),
+          title: z.string().optional(),
+          description: z.string().optional(),
+          project: z.string().nullable().optional().describe("Project name or id, or null to clear"),
+          assignee: z.string().nullable().optional().describe("Assignee name, email, or id, or null to unassign"),
+          priority: priorityEnum.optional(),
+          status: statusEnum.optional(),
+          due_date: z.string().nullable().optional().describe("YYYY-MM-DD, or null to clear"),
+        }),
+      },
+      async (args) => run(() => updateTask(args)),
+    );
+
+    server.registerTool(
+      "complete_task",
+      {
+        title: "Complete task",
+        description: "Mark a task as done.",
+        inputSchema: z.object({ task_id: z.string().describe("The task's id (UUID)") }),
+      },
+      async ({ task_id }) => run(() => completeTask(task_id)),
+    );
+
+    server.registerTool(
+      "add_comment",
+      {
+        title: "Add comment",
+        description: "Add a comment to a task.",
+        inputSchema: z.object({
+          task_id: z.string().describe("The task's id (UUID)"),
+          body: z.string().min(1).describe("The comment text"),
+        }),
+      },
+      async ({ task_id, body }) => run(() => addComment(task_id, body)),
+    );
+  },
+  {
+    serverInfo: { name: "utah-reia-task-manager", version: "1.0.0" },
+  },
+);
+
+// Single shared bearer token (the whole team uses one Claude account). The
+// value lives in MCP_CONNECTOR_TOKEN (Vercel env only — never in the repo).
+const expectedToken = process.env.MCP_CONNECTOR_TOKEN ?? "";
+
+const verifyToken = async (_req: Request, bearerToken?: string): Promise<AuthInfo | undefined> => {
+  if (!bearerToken || !expectedToken) return undefined;
+  const a = Buffer.from(bearerToken);
+  const b = Buffer.from(expectedToken);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return undefined;
+  return { token: bearerToken, scopes: [], clientId: "utah-reia-task-manager" };
+};
+
+const handler = withMcpAuth(baseHandler, verifyToken, { required: true });
+
+export { handler as GET, handler as POST };
