@@ -26,9 +26,9 @@ export default async function MyTasksPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold">My Tasks</h1>
-        <Link href="/my-tasks/new" className="btn-primary inline-flex items-center gap-1"><Plus size={16} />New task</Link>
+        <Link href="/my-tasks/new" className="btn-primary inline-flex shrink-0 items-center gap-1"><Plus size={16} />New task</Link>
       </div>
       {groups.length === 0 ? (
         <div className="card mt-4 flex flex-col items-center gap-2 p-8 text-center text-stone-600 dark:text-stone-300">

@@ -5,6 +5,7 @@ import PriorityBadge from "./PriorityBadge";
 import Avatar from "./Avatar";
 import TaskCheckbox from "./TaskCheckbox";
 import LabelChips from "./LabelChips";
+import CopyLinkButton from "./CopyLinkButton";
 import type { Label } from "@/lib/taskLabels";
 
 const STATUS_LABEL: Record<Status, string> = { todo: "To do", in_progress: "In progress", done: "Done" };
@@ -57,6 +58,7 @@ export default function TaskRow({ task, assignees, labels }: { task: Task; assig
           {task.due_date ? `Due ${task.due_date}` : "No due date"}
         </span>
         <span className="text-sm text-stone-600 dark:text-stone-300 sm:w-24">{STATUS_LABEL[task.status]}</span>
+        <CopyLinkButton taskId={task.id} />
       </div>
     </li>
   );
