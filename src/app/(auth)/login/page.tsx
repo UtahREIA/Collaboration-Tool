@@ -70,7 +70,7 @@ export default function LoginPage() {
         <div className="mb-8 flex flex-col items-center text-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/utah-reia-logo.png"
+            src="/logo.png"
             alt=""
             width={56}
             height={56}
