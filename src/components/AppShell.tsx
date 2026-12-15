@@ -54,18 +54,6 @@ export default function AppShell({ isAdmin, unread, projects, profile, signOut, 
 
   return (
     <div className="flex min-h-screen">
-      {/* Ambient editorial background, shared with the login page: soft amber glows + a faint dot grid. Decorative. */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10">
-        <div className="absolute -right-32 -top-32 h-[32rem] w-[32rem] rounded-full bg-amber-500/25 blur-3xl dark:bg-amber-500/15" />
-        <div className="absolute -bottom-40 -left-24 h-[34rem] w-[34rem] rounded-full bg-amber-600/20 blur-3xl dark:bg-amber-600/10" />
-        <div
-          className="absolute inset-0"
-          style={{
-            backgroundImage: "radial-gradient(rgba(180,150,90,0.16) 1px, transparent 1px)",
-            backgroundSize: "22px 22px",
-          }}
-        />
-      </div>
       <aside className="hidden w-60 shrink-0 flex-col border-r border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-800 md:flex">
         {sidebar}
       </aside>
@@ -98,7 +86,7 @@ export default function AppShell({ isAdmin, unread, projects, profile, signOut, 
             </aside>
           </div>
         )}
-        <main className="min-w-0 flex-1 p-4 md:p-6">{children}</main>
+        <main className="app-canvas min-w-0 flex-1 p-4 md:p-6">{children}</main>
       </div>
     </div>
   );

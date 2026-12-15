@@ -56,6 +56,27 @@
   .hero-gradient {
     @apply bg-gradient-to-r from-amber-700 to-amber-900 text-white;
   }
+  /* Ambient editorial canvas for the app content area: warm amber glows in the
+     corners + a faint gold dot grid. Painted as the element's own background so
+     it always sits behind page content (no z-index games). Matches the login. */
+  .app-canvas {
+    background-color: #fafaf9; /* stone-50, matches body */
+    background-image:
+      radial-gradient(circle at 8% -12%, rgba(245, 158, 11, 0.18), transparent 45%),
+      radial-gradient(circle at 112% 118%, rgba(217, 119, 6, 0.15), transparent 45%),
+      radial-gradient(rgba(180, 150, 90, 0.22) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 22px 22px;
+    background-repeat: no-repeat, no-repeat, repeat;
+  }
+  .dark .app-canvas {
+    background-color: #1c1917; /* stone-900, matches dark body */
+    background-image:
+      radial-gradient(circle at 8% -12%, rgba(245, 158, 11, 0.13), transparent 45%),
+      radial-gradient(circle at 112% 118%, rgba(217, 119, 6, 0.11), transparent 45%),
+      radial-gradient(rgba(214, 190, 130, 0.12) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 22px 22px;
+    background-repeat: no-repeat, no-repeat, repeat;
+  }
   .side-item {
     @apply flex items-center gap-3 rounded-sm px-3 py-2 text-sm font-medium text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-700 dark:hover:text-white;
   }
