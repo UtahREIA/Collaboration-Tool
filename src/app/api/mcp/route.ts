@@ -67,7 +67,7 @@ const baseHandler = createMcpHandler(
       {
         title: "List tasks",
         description:
-          "List tasks with optional filters. Filter by project (name or id), assignee (name, email, or id), status, priority, a due-date range, or a title search. Returns up to `limit` tasks (default 50, max 200), newest first. Archived tasks are excluded.",
+          "List tasks with optional filters. Filter by project (name or id), assignee (name, email, or id), status, priority, a due-date range, a completed-date range, or a title search. Returns up to `limit` tasks (default 50, max 200), newest first; page past 200 with `offset`. Each task includes its asana_gid (if imported from Asana) and completed_by (who marked it done, when recorded). Archived tasks are excluded.",
         inputSchema: z.object({
           project: z.string().optional().describe("Project name or id"),
           assignee: z.string().optional().describe("Assignee name, email, or id"),
@@ -75,8 +75,11 @@ const baseHandler = createMcpHandler(
           priority: priorityEnum.optional(),
           due_before: z.string().optional().describe("Only tasks due on or before this date (YYYY-MM-DD)"),
           due_after: z.string().optional().describe("Only tasks due on or after this date (YYYY-MM-DD)"),
+          completed_after: z.string().optional().describe("Only tasks completed on or after this date (YYYY-MM-DD)"),
+          completed_before: z.string().optional().describe("Only tasks completed on or before this date (YYYY-MM-DD)"),
           query: z.string().optional().describe("Case-insensitive match on the task title"),
           limit: z.number().int().min(1).max(200).optional(),
+          offset: z.number().int().min(0).optional().describe("Skip this many results, to page past the 200 cap"),
         }),
       },
       async (args) => run(() => listTasks(args)),
@@ -90,9 +93,10 @@ const baseHandler = createMcpHandler(
         inputSchema: z.object({
           query: z.string().min(1).describe("Text to search for in task title or description"),
           limit: z.number().int().min(1).max(200).optional(),
+          offset: z.number().int().min(0).optional().describe("Skip this many results, to page past the 200 cap"),
         }),
       },
-      async ({ query, limit }) => run(() => searchTasks(query, limit)),
+      async ({ query, limit, offset }) => run(() => searchTasks(query, limit, offset)),
     );
 
     server.registerTool(
@@ -110,7 +114,7 @@ const baseHandler = createMcpHandler(
       {
         title: "Create task",
         description:
-          "Create a new task. Only `title` is required. `project` and `assignee` accept a name, email, or id and are resolved automatically.",
+          "Create a new task. Only `title` is required. `project` and `assignee` accept a name, email, or id and are resolved automatically. Pass `parent_task_id` to create it as a subtask of another task.",
         inputSchema: z.object({
           title: z.string().min(1),
           description: z.string().optional(),
@@ -119,6 +123,7 @@ const baseHandler = createMcpHandler(
           priority: priorityEnum.optional().describe("Defaults to medium"),
           status: statusEnum.optional().describe("Defaults to todo"),
           due_date: z.string().optional().describe("Due date (YYYY-MM-DD)"),
+          parent_task_id: z.string().optional().describe("Create this as a subtask of the given task id (UUID)"),
         }),
       },
       async (args) => run(() => createTask(args)),
@@ -129,7 +134,7 @@ const baseHandler = createMcpHandler(
       {
         title: "Update task",
         description:
-          "Update fields on an existing task. Pass `task_id` plus only the fields to change. Pass null for project, assignee, or due_date to clear them.",
+          "Update fields on an existing task. Pass `task_id` plus only the fields to change. Pass null for project, assignee, due_date, or parent_task_id to clear them.",
         inputSchema: z.object({
           task_id: z.string().describe("The task's id (UUID)"),
           title: z.string().optional(),
@@ -139,6 +144,7 @@ const baseHandler = createMcpHandler(
           priority: priorityEnum.optional(),
           status: statusEnum.optional(),
           due_date: z.string().nullable().optional().describe("YYYY-MM-DD, or null to clear"),
+          parent_task_id: z.string().nullable().optional().describe("Task id (UUID) to make this a subtask of, or null to detach"),
         }),
       },
       async (args) => run(() => updateTask(args)),
