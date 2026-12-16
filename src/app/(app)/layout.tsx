@@ -18,13 +18,18 @@ export default async function AppLayout({ children, modal }: { children: React.R
   const isAdmin = profile.role === "admin";
   const { count } = await supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null);
 
-  const { data: projects } = await supabase.from("projects").select("id,name").eq("archived", false).order("name");
+  const [{ data: projectRows }, { data: starRows }] = await Promise.all([
+    supabase.from("projects").select("id,name,pinned").eq("archived", false).order("pinned", { ascending: false }).order("name"),
+    supabase.from("project_stars").select("project_id"), // RLS returns only this user's stars
+  ]);
+  const starIds = new Set((starRows ?? []).map((s) => s.project_id));
+  const projects = (projectRows ?? []).map((p) => ({ id: p.id, name: p.name, pinned: !!p.pinned, starred: starIds.has(p.id) }));
 
   return (
     <>
     <AppShell
       isAdmin={isAdmin}
-      projects={projects ?? []}
+      projects={projects}
       unread={count ?? 0}
       profile={{ full_name: profile.full_name, email: profile.email, avatar_url: profile.avatar_url }}
       signOut={signOut}

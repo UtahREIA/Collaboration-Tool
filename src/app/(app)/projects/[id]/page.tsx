@@ -7,6 +7,7 @@ import BoardColumn from "@/components/BoardColumn";
 import BoardGroupToggle from "@/components/BoardGroupToggle";
 import { STATUS_OPTIONS } from "@/lib/status";
 import ProjectDangerZone from "@/components/ProjectDangerZone";
+import ProjectStarPin from "@/components/ProjectStarPin";
 import TaskRow from "@/components/TaskRow";
 import ViewToggle from "@/components/ViewToggle";
 import ListFilter from "@/components/ListFilter";
@@ -48,6 +49,12 @@ export default async function ProjectPage({
   const labelsByTask = await loadLabelsByTask(supabase, tasks.map((t) => t.id));
   const canDelete = profile.role === "admin" || (project as Project).owner_id === profile.id;
   const basePath =`/projects/${(project as Project).id}`;
+  const { data: starRow } = await supabase
+    .from("project_stars")
+    .select("project_id")
+    .eq("project_id", id)
+    .eq("profile_id", profile.id)
+    .maybeSingle();
 
   const names: Record<string, string> = Object.fromEntries(Object.entries(assignees).map(([pid, v]) => [pid, v.name]));
   const listParams = parseListParams(sp);
@@ -76,6 +83,12 @@ export default async function ProjectPage({
       <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
         <h1 className="min-w-0 break-words text-2xl font-semibold">{(project as Project).name}</h1>
         <div className="flex shrink-0 items-center gap-3">
+          <ProjectStarPin
+            projectId={(project as Project).id}
+            starred={!!starRow}
+            pinned={!!(project as Project).pinned}
+            isAdmin={profile.role === "admin"}
+          />
           {view === "board" && <BoardGroupToggle basePath={basePath} group={group} />}
           <ViewToggle basePath={basePath} view={view} />
         </div>
