@@ -1,0 +1,3 @@
+# Runtime output — contains task data and personal emails; never commit (public repo).
+.progress.json
+unassigned-tasks.json
