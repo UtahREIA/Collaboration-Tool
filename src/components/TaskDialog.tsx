@@ -167,7 +167,7 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId, 
         </label>
         <label className="block text-sm font-medium">
           Description
-          <textarea name="description" rows={3} defaultValue={task?.description ?? ""} className={field} />
+          <textarea name="description" rows={8} defaultValue={task?.description ?? ""} className={`${field} min-h-40 resize-y`} />
         </label>
         <label className="block text-sm font-medium">
           Assignee
