@@ -87,7 +87,7 @@ export default function TaskDrawer({ children }: { children: React.ReactNode }) 
           type="button"
           onClick={() => router.back()}
           aria-label="Close"
-          className="absolute right-4 top-4 rounded p-1 text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"
+          className="app-canvas absolute right-4 top-4 rounded-full border border-amber-200/70 p-1.5 text-stone-600 shadow-sm transition-colors hover:border-amber-300 hover:text-amber-800 dark:border-stone-700 dark:text-stone-300 dark:hover:border-amber-500/60 dark:hover:text-amber-300"
         >
           <X size={18} />
         </button>
