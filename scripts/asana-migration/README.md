@@ -1,0 +1,92 @@
+# Asana → Task Manager migration
+
+One-time copy of **every Asana project and task** (open + completed) into the Task
+Manager's Supabase database — descriptions, assignees, due dates, subtasks, comments,
+and attachment files.
+
+You run this **locally**. Both secrets stay on your machine and never touch the repo or
+any chat: the Supabase service-role key comes from Vercel via `vercel env pull`, and the
+Asana token is a Personal Access Token you create.
+
+It is **idempotent and resumable** — safe to re-run. It upserts on an `asana_gid` key and
+skips attachment files already uploaded, so an interrupted run just continues.
+
+---
+
+## Prerequisites
+
+- Node 18+ (you have 22). Dependencies installed: `npm install`.
+- Vercel CLI logged in and this repo linked to the **collaboration-tool** project.
+  - Check: `vercel whoami`.  Link if needed: `vercel link` (team: Utah REIA).
+
+## Step 1 — Supabase credentials (never typed by hand)
+
+```powershell
+# from the repo root
+vercel env pull .env.local
+# If SUPABASE_SERVICE_ROLE_KEY isn't in the pulled file, pull the production values:
+vercel env pull --environment=production .env.local
+```
+
+`.env.local` is gitignored. It should now contain `NEXT_PUBLIC_SUPABASE_URL` and
+`SUPABASE_SERVICE_ROLE_KEY`.
+
+## Step 2 — Asana token
+
+1. Asana → your profile photo → **Settings** → **Apps** → **Developer console**.
+2. **Personal access tokens** → **+ Create new token**. Copy it.
+3. Append it to `.env.local` (stays local, gitignored):
+
+```powershell
+Add-Content .env.local 'ASANA_TOKEN=PASTE_YOUR_TOKEN_HERE'
+```
+
+## Step 3 — Dry run (no writes)
+
+```powershell
+node scripts/asana-migration/migrate.mjs --dry-run
+```
+
+Reads everything from Asana and prints a summary: projects, tasks, subtasks, comments,
+attachments, and — importantly — who ends up **unassigned** (Harmonie, Bernabe, Lisa).
+**Send that summary to Claude for a go/no-go before the live run.**
+
+## Step 4 — Live run
+
+```powershell
+node scripts/asana-migration/migrate.mjs
+```
+
+Progress prints per project. If it stops for any reason, just run the same command
+again — it resumes. To start completely over, delete `scripts/asana-migration/.progress.json`.
+
+## Step 5 — Clean up
+
+```powershell
+Remove-Item .env.local   # removes the local copy of the service-role key
+```
+
+(The key still lives safely in Vercel. `.env.local` was gitignored the whole time.)
+
+---
+
+## What happens to assignees
+
+Mapped to Task Manager members by email: Angela, Chris, David, Kingsley, Nanfuka, Collins,
+and the shared Utah REIA account. **Anyone else — Harmonie (not a member yet), Bernabe,
+Lisa Moore — comes over unassigned**, exactly as intended. The run writes
+`unassigned-tasks.json` listing each unassigned task with its original Asana assignee, so
+Harmonie's tasks can be reassigned precisely the moment she accepts her invite.
+
+## Known limits (by design / schema)
+
+- **Comments** keep their text and date. If the original author is a member, they're the
+  author; otherwise the comment is attributed to the shared **Utah REIA** account with
+  "*Originally by [name] on [date]*" noted inline.
+- **Attachments** over 25 MB, or external links (Dropbox/Drive), aren't uploaded as files —
+  they're recorded as a comment on the task with the link so nothing is lost.
+- **Priority / custom fields / dependencies / followers / likes** have no column here and
+  are dropped. **Sections** are preserved as a `[Section: …]` prefix in the description.
+- A task that lives in **multiple** Asana projects lands in the last one processed (the
+  Task Manager has one project per task).
+- `created_by` / project owner are set to **David** as the importer.
