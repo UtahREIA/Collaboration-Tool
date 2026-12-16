@@ -11,7 +11,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 type Props = {
   isAdmin: boolean;
   unread: number;
-  projects: { id: string; name: string }[];
+  projects: { id: string; name: string; pinned?: boolean; starred?: boolean }[];
   profile: { full_name: string | null; email: string; avatar_url: string | null };
   signOut: () => void;
   children: React.ReactNode;

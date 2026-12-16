@@ -31,6 +31,7 @@ export type Project = {
   archived: boolean;
   archived_at: string | null;
   created_at: string;
+  pinned: boolean;
 };
 
 export type Task = {

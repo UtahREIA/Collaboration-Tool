@@ -19,6 +19,35 @@ export async function createProject(input: { name: string; description?: string 
   return { ok: true };
 }
 
+// Personal favorite: each person stars their own projects (RLS keeps stars private).
+export async function toggleStar(id: string, starred: boolean): Promise<ActionResult> {
+  const supabase = await createClient();
+  const profile = await currentProfile(supabase);
+  if (!profile) return { error: "You are signed out. Please sign in again." };
+  if (starred) {
+    const { error } = await supabase.from("project_stars").insert({ profile_id: profile.id, project_id: id });
+    if (error && error.code !== "23505") return { error: "Couldn't star the project." }; // 23505 = already starred
+  } else {
+    const { error } = await supabase.from("project_stars").delete().eq("profile_id", profile.id).eq("project_id", id);
+    if (error) return { error: "Couldn't remove the star." };
+  }
+  revalidatePath("/projects");
+  revalidatePath(`/projects/${id}`);
+  revalidatePath("/", "layout"); // refresh the sidebar
+  return { ok: true };
+}
+
+// Team-wide pin: admins only; pinned projects float to the top for everyone.
+export async function togglePin(id: string, pinned: boolean): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_project_pinned", { p_id: id, p_pinned: pinned });
+  if (error) return { error: "Only admins can pin a project for the team." };
+  revalidatePath("/projects");
+  revalidatePath(`/projects/${id}`);
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
 export async function trashProject(id: string): Promise<ActionResult> {
   return rpcProject("trash_project", id);
 }
