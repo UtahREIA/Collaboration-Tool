@@ -54,7 +54,7 @@ export default function AppShell({ isAdmin, unread, projects, profile, signOut, 
 
   return (
     <div className="flex min-h-screen">
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-800 md:flex">
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto border-r border-stone-200 bg-white dark:border-stone-700 dark:bg-stone-800 md:flex">
         {sidebar}
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
