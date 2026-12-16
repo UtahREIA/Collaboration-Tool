@@ -82,7 +82,7 @@ export default async function ProjectPage({
       </div>
       <AddProjectTask projectId={id} assigneeId={profile.id} />
       {view === "board" ? (
-        <div className="mt-6 flex items-start gap-3 overflow-x-auto pb-2 md:gap-4">
+        <div className="mt-6 flex h-[calc(100dvh-13rem)] items-start gap-3 overflow-x-auto overflow-y-hidden pb-2 md:gap-4">
           {columns.map((c) => (
             <BoardColumn
               key={c.key}
