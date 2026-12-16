@@ -39,10 +39,10 @@ export default function BoardColumn({ columnLabel, tasks, assignees, labelsByTas
   }
 
   return (
-    <section aria-labelledby={headingId} className="min-w-[16rem] flex-1 rounded-lg border border-stone-200 bg-stone-100 p-3 dark:border-stone-700 dark:bg-stone-900/50">
-      <h2 id={headingId} className="font-semibold">{columnLabel}</h2>
-      {error && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{error}</p>}
-      <ul className="mt-2 space-y-2">
+    <section aria-labelledby={headingId} className="flex max-h-full w-[17rem] shrink-0 flex-col rounded-lg border border-stone-200 bg-stone-100 p-3 dark:border-stone-700 dark:bg-stone-900/50">
+      <h2 id={headingId} className="shrink-0 font-semibold">{columnLabel}</h2>
+      {error && <p role="alert" className="shrink-0 text-sm text-red-700 dark:text-red-400">{error}</p>}
+      <ul className="mt-2 min-h-0 space-y-2 overflow-y-auto">
         {tasks.map((t) => (
           <li key={t.id} className="card p-2 transition-shadow hover:shadow-md">
             <div className="flex items-center gap-1.5">
