@@ -55,13 +55,21 @@ Prompt Claude naturally, e.g.:
 ## Tools exposed
 
 Read: `list_projects`, `list_people`, `list_tasks` (filter by project, assignee,
-status, priority, due-date range, title), `search_tasks`, `get_task` (with
+status, priority, due-date range, **completed-date range**, title; page past the
+200 cap with **`offset`**), `search_tasks` (also takes `offset`), `get_task` (with
 comments + subtasks).
 
-Write: `create_task`, `update_task`, `complete_task`, `add_comment`.
+Write: `create_task`, `update_task` (both take **`parent_task_id`** to create or
+re-parent a subtask), `complete_task`, `add_comment`.
+
+Every task returned also carries **`asana_gid`** (its original Asana id, if it was
+imported) and **`completed_by`** (who marked it done — populated for completions
+made in the web app; blank for completions made by the connector or by automation,
+which have no signed-in user).
 
 `project` and `assignee` accept a name, email, or id — the server resolves them,
-and asks you to disambiguate if a name matches more than one.
+and asks you to disambiguate if a name matches more than one. `parent_task_id` is
+a task id (UUID) only; find it with `list_tasks` or `search_tasks`.
 
 ## Security notes
 
