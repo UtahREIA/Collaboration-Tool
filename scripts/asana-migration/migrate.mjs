@@ -26,6 +26,17 @@ import { createClient } from "@supabase/supabase-js";
 // ---------- args ----------
 const args = process.argv.slice(2);
 const DRY_RUN = args.includes("--dry-run");
+// Deferral flags: skip the per-task comment and attachment calls for a fast,
+// tasks-only pass. Both default off, so a normal run is unchanged. Comments and
+// attachments can be backfilled afterwards (both writes are idempotent).
+const SKIP_COMMENTS = args.includes("--skip-comments") || process.env.SKIP_COMMENTS === "1";
+const SKIP_ATTACHMENTS = args.includes("--skip-attachments") || process.env.SKIP_ATTACHMENTS === "1";
+// Optional: restrict to specific project gids, e.g. --only=1211903517827453,1208...
+const ONLY = (((args.find((a) => a.startsWith("--only=")) || "").split("=")[1]) || process.env.MIGRATE_ONLY || "")
+  .split(",").map((s) => s.trim()).filter(Boolean);
+// How many top-level tasks to process at once. On a flaky link this overlaps
+// stalled requests instead of blocking on each one. Tunable via env.
+const CONCURRENCY = Math.max(1, Number(process.env.MIGRATE_CONCURRENCY || 8));
 const envArg = args.find((a) => !a.startsWith("--"));
 
 // ---------- env loading (merge file into process.env without overriding) ----------
@@ -79,21 +90,21 @@ const bump = (obj, key) => (obj[key] = (obj[key] || 0) + 1);
 
 // ---------- Asana REST (rate-limited, retrying) ----------
 const ASANA = "https://app.asana.com/api/1.0";
-const REQUEST_TIMEOUT_MS = 30000; // abort a stalled request instead of hanging forever
+const REQUEST_TIMEOUT_MS = Number(process.env.MIGRATE_TIMEOUT_MS || 15000); // abort a stalled request instead of hanging forever
 const MAX_ATTEMPTS = 6;           // bounded retries so one bad endpoint can't loop forever
 async function asana(path, params) {
   const url = new URL(ASANA + path);
   if (params) for (const [k, v] of Object.entries(params)) if (v != null) url.searchParams.set(k, String(v));
   for (let attempt = 0; ; attempt++) {
-    let res;
+    let res, bodyText;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
     try {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
-      try {
-        res = await fetch(url, { headers: { Authorization: `Bearer ${ASANA_TOKEN}` }, signal: ctrl.signal });
-      } finally {
-        clearTimeout(timer);
-      }
+      res = await fetch(url, { headers: { Authorization: `Bearer ${ASANA_TOKEN}` }, signal: ctrl.signal });
+      // Read the whole body while the abort timer is still armed. A flaky link can
+      // deliver headers (fetch resolves) then stall mid-body; reading it here means
+      // that stall aborts and retries instead of hanging the process forever.
+      bodyText = await res.text();
     } catch (e) {
       // Network error or timeout abort: back off and retry, give up after MAX_ATTEMPTS.
       if (attempt >= MAX_ATTEMPTS) throw new Error(`Asana request failed after ${attempt} attempts on ${path}: ${e.message}`);
@@ -101,6 +112,8 @@ async function asana(path, params) {
       process.stderr.write(`  (asana network error on ${path}: ${e.message}; waiting ${wait}s)\n`);
       await sleep(wait * 1000);
       continue;
+    } finally {
+      clearTimeout(timer);
     }
     if (res.status === 429 || res.status >= 500) {
       if (attempt >= MAX_ATTEMPTS) throw new Error(`Asana ${res.status} after ${attempt} attempts on ${path}`);
@@ -109,8 +122,8 @@ async function asana(path, params) {
       await sleep(wait * 1000);
       continue;
     }
-    if (!res.ok) throw new Error(`Asana ${res.status} on ${path}: ${await res.text()}`);
-    return res.json();
+    if (!res.ok) throw new Error(`Asana ${res.status} on ${path}: ${bodyText}`);
+    return JSON.parse(bodyText);
   }
 }
 // Paginate a collection endpoint, yielding every item.
@@ -153,8 +166,51 @@ function mapAssignee(assignee) {
   return id || null;
 }
 
+// ---------- existing Blueprint projects (reuse, never duplicate) ----------
+const norm = (s) => (s || "").trim().toLowerCase();
+let projectByGid = new Map();   // asana_gid -> project uuid (already-linked projects)
+let manualByName = new Map();   // normalized name -> { id, name } for projects with no asana_gid
+const adoptedIds = new Set();   // manual projects already claimed in this run
+
+// Explicit aliases: Asana project name -> existing Blueprint project name, for a
+// bucket Chris pre-made under a slightly different name. Keys/values are matched
+// case-insensitively (trimmed).
+const PROJECT_ALIASES = {
+  "meeting 2026": "Meetings 2026", // Chris's pre-made bucket (confirmed 2026-12-17)
+};
+
+async function loadExistingProjects() {
+  if (DRY_RUN && !supa) return;
+  const { data, error } = await supa.from("projects").select("id, name, asana_gid");
+  if (error) die("Could not read existing projects: " + error.message);
+  for (const p of data) {
+    if (p.asana_gid) projectByGid.set(p.asana_gid, p.id);
+    else manualByName.set(norm(p.name), { id: p.id, name: p.name });
+  }
+}
+
 // ---------- Supabase upserts ----------
 async function upsertProject(p) {
+  if (!DRY_RUN) {
+    // a) already linked to this Asana project: reuse it, leave its fields untouched.
+    const linked = projectByGid.get(p.gid);
+    if (linked) return linked;
+    // b) adopt a manually-created Blueprint project with a matching name (no gid yet):
+    //    stamp the asana_gid onto it and keep Chris's name/description/owner as-is.
+    const aliasTarget = PROJECT_ALIASES[norm(p.name)];
+    const key = aliasTarget ? norm(aliasTarget) : norm(p.name);
+    const manual = manualByName.get(key);
+    if (manual && !adoptedIds.has(manual.id)) {
+      const { error } = await supa.from("projects").update({ asana_gid: p.gid }).eq("id", manual.id);
+      if (error) throw new Error(`adopt project ${p.gid} -> "${manual.name}": ${error.message}`);
+      adoptedIds.add(manual.id);
+      projectByGid.set(p.gid, manual.id);
+      manualByName.delete(key);
+      console.log(`   (adopted existing project "${manual.name}")`);
+      return manual.id;
+    }
+  }
+  // c) create a new project.
   const row = {
     name: p.name || "(untitled project)",
     description: p.notes || null,
@@ -165,6 +221,7 @@ async function upsertProject(p) {
   if (DRY_RUN) return "dry-proj-" + p.gid;
   const { data, error } = await supa.from("projects").upsert(row, { onConflict: "asana_gid" }).select("id").single();
   if (error) throw new Error(`project ${p.gid}: ${error.message}`);
+  projectByGid.set(p.gid, data.id);
   return data.id;
 }
 
@@ -301,10 +358,13 @@ const TASK_FIELDS =
 async function processTask(task, projectUuid, parentUuid, projectGid, projectArchived, isSub) {
   const taskUuid = await upsertTask(task, projectUuid, parentUuid, projectArchived, sectionFor(task, projectGid));
   if (isSub) report.subtasks++; else report.tasks++;
-  await importComments(task.gid, taskUuid);
-  await importAttachments(task.gid, taskUuid);
+  if (!SKIP_COMMENTS) await importComments(task.gid, taskUuid);
+  if (!SKIP_ATTACHMENTS) await importAttachments(task.gid, taskUuid);
   if (task.num_subtasks > 0) {
-    for await (const sub of asanaAll(`/tasks/${task.gid}/subtasks`, { opt_fields: TASK_FIELDS })) {
+    // Collect subtasks first too, for the same pagination-token reason as above.
+    const subs = [];
+    for await (const sub of asanaAll(`/tasks/${task.gid}/subtasks`, { opt_fields: TASK_FIELDS })) subs.push(sub);
+    for (const sub of subs) {
       await processTask(sub, projectUuid, taskUuid, projectGid, projectArchived, true);
     }
   }
@@ -318,14 +378,35 @@ async function processProject(p) {
   console.log(`\n>> ${p.name}${p.archived ? " [archived]" : ""} (${p.gid})`);
   const projectUuid = await upsertProject(p);
   report.projects++;
-  let n = 0;
-  for await (const task of asanaAll(`/projects/${p.gid}/tasks`, { opt_fields: TASK_FIELDS })) {
-    await processTask(task, projectUuid, null, p.gid, p.archived, false);
-    if (++n % 50 === 0) console.log(`   ...${n} top-level tasks`);
+  // Collect the whole task list FIRST (fast, uninterrupted pagination), then process.
+  // Processing a task makes many slow calls (subtasks, comments, attachment uploads);
+  // doing that between page fetches held Asana's pagination token long enough to expire.
+  const tasks = [];
+  for await (const task of asanaAll(`/projects/${p.gid}/tasks`, { opt_fields: TASK_FIELDS })) tasks.push(task);
+  console.log(`   ${tasks.length} top-level tasks to import`);
+  let n = 0, failed = 0, idx = 0;
+  const worker = async () => {
+    while (idx < tasks.length) {
+      const task = tasks[idx++];
+      try {
+        await processTask(task, projectUuid, null, p.gid, p.archived, false);
+      } catch (e) {
+        // A single task's dropped fetch no longer aborts the whole project.
+        // Record it and move on; the project is left un-done so a re-run retries it.
+        failed++;
+        report.errors.push(`project ${p.gid} (${p.name}): task ${task.gid}: ${e.message}`);
+        console.log(`   !! task ${task.gid} failed (continuing): ${String(e.message).slice(0, 80)}`);
+      }
+      if (++n % 50 === 0) console.log(`   ...${n}/${tasks.length} top-level tasks`);
+    }
+  };
+  // Run several tasks at once so a stalled connection overlaps with live work.
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, tasks.length) }, worker));
+  console.log(`   done: ${n} top-level tasks${failed ? `  (${failed} failed — project left for re-run)` : ""}`);
+  if (failed === 0) {
+    ckpt.doneProjects.push(p.gid);
+    if (!DRY_RUN) saveCkpt();
   }
-  console.log(`   done: ${n} top-level tasks`);
-  ckpt.doneProjects.push(p.gid);
-  if (!DRY_RUN) saveCkpt();
 }
 
 async function listProjects(wsGid) {
@@ -340,7 +421,9 @@ async function listProjects(wsGid) {
 
 async function main() {
   console.log(`\nAsana -> Task Manager migration  ${DRY_RUN ? "(DRY RUN: no writes)" : "(LIVE)"}`);
+  if (SKIP_COMMENTS || SKIP_ATTACHMENTS) console.log(`fast pass: skipping ${[SKIP_COMMENTS && "comments", SKIP_ATTACHMENTS && "attachments"].filter(Boolean).join(" + ")} (backfill later)`);
   await loadProfiles();
+  await loadExistingProjects();
 
   let wsGid = ASANA_WORKSPACE;
   if (!wsGid) {
@@ -348,8 +431,12 @@ async function main() {
     wsGid = ws.data[0]?.gid;
     console.log(`workspace: ${ws.data[0]?.name} (${wsGid})`);
   }
-  const projects = await listProjects(wsGid);
-  console.log(`found ${projects.length} projects\n`);
+  let projects = await listProjects(wsGid);
+  if (ONLY.length) {
+    projects = projects.filter((p) => ONLY.includes(p.gid));
+    console.log(`--only: restricted to ${projects.length} project(s): ${ONLY.join(", ")}`);
+  }
+  console.log(`found ${projects.length} projects  (concurrency ${CONCURRENCY}, timeout ${REQUEST_TIMEOUT_MS}ms)\n`);
 
   for (const p of projects) {
     try {
