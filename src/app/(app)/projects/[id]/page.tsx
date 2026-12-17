@@ -68,22 +68,20 @@ export default async function ProjectPage({
 
   const names: Record<string, string> = Object.fromEntries(Object.entries(assignees).map(([pid, v]) => [pid, v.name]));
   const listParams = parseListParams(sp);
-  const listTasks =
-    view === "board"
-      ? tasks
-      : applyListView(tasks, listParams, { meId: profile.id, today: new Date().toISOString().slice(0, 10), names });
+  // Apply the quick-filters (and sort) in BOTH views so "Filter By" works on the board too.
+  const viewTasks = applyListView(tasks, listParams, { meId: profile.id, today: new Date().toISOString().slice(0, 10), names });
 
   let columns: { key: string; label: string; tasks: Task[] }[] = [];
   if (view === "board") {
     if (group === "assignee") {
-      const ids = [...new Set(tasks.map((t) => t.assignee_id).filter((a): a is string => !!a))];
+      const ids = [...new Set(viewTasks.map((t) => t.assignee_id).filter((a): a is string => !!a))];
       columns = ids
-        .map((aid) => ({ key: aid, label: assignees[aid]?.name ?? "Unknown", tasks: tasks.filter((t) => t.assignee_id === aid) }))
+        .map((aid) => ({ key: aid, label: assignees[aid]?.name ?? "Unknown", tasks: viewTasks.filter((t) => t.assignee_id === aid) }))
         .sort((a, b) => a.label.localeCompare(b.label));
-      const unassigned = tasks.filter((t) => !t.assignee_id);
+      const unassigned = viewTasks.filter((t) => !t.assignee_id);
       if (unassigned.length > 0) columns.push({ key: "unassigned", label: "Unassigned", tasks: unassigned });
     } else {
-      columns = STATUS_OPTIONS.map((o) => ({ key: o.value, label: o.label, tasks: tasks.filter((t) => t.status === o.value) }));
+      columns = STATUS_OPTIONS.map((o) => ({ key: o.value, label: o.label, tasks: viewTasks.filter((t) => t.status === o.value) }));
     }
   }
 
@@ -105,8 +103,13 @@ export default async function ProjectPage({
       </div>
       <AddProjectTask projectId={id} assigneeId={profile.id} />
       {view === "board" ? (
-        <div className="mt-6 flex h-[calc(100dvh-13rem)] items-start gap-3 overflow-x-auto overflow-y-hidden pb-2 md:gap-4">
-          {columns.map((c) => (
+        <>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <ListFilter basePath={basePath} active={[...listParams.quick]} />
+            <SortMenu basePath={basePath} current={listParams.sort} />
+          </div>
+          <div className="mt-4 flex h-[calc(100dvh-15rem)] items-start gap-3 overflow-x-auto overflow-y-hidden pb-2 md:gap-4">
+            {columns.map((c) => (
             <BoardColumn
               key={c.key}
               columnLabel={c.label}
@@ -114,21 +117,22 @@ export default async function ProjectPage({
               assignees={assignees}
               labelsByTask={labelsByTask}
             />
-          ))}
-        </div>
+            ))}
+          </div>
+        </>
       ) : (
         <>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <ListFilter basePath={basePath} active={[...listParams.quick]} />
             <SortMenu basePath={basePath} current={listParams.sort} />
           </div>
-          {listTasks.length === 0 ? (
+          {viewTasks.length === 0 ? (
             <p className="mt-6 text-stone-600 dark:text-stone-300">
               {tasks.length === 0 ? "No tasks in this project yet." : "No tasks match these filters."}
             </p>
           ) : (
             <ul className="card mt-6 divide-y divide-stone-200 dark:divide-stone-700 px-4">
-              {listTasks.map((t) => (
+              {viewTasks.map((t) => (
                 <TaskRow key={t.id} task={t} assignees={assignees} labels={labelsByTask[t.id]} />
               ))}
             </ul>
