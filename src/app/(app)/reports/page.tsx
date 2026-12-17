@@ -35,17 +35,28 @@ export default async function ReportsPage({
   const admin = createAdminClient();
   const { data: people } = await admin.from("people").select("id, full_name, email").order("full_name");
 
-  // Page past PostgREST's default row cap so all tasks are counted, not the first 1000.
-  const tasks: ReportTask[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await admin
-      .from("tasks")
-      .select("assignee_id, status, completed_at")
-      .eq("archived", false)
-      .range(from, from + 999);
-    if (error || !data || data.length === 0) break;
-    tasks.push(...(data as ReportTask[]));
-    if (data.length < 1000) break;
+  // Page past PostgREST's default row cap so all tasks are counted, not the first
+  // 1000. The first page also returns the exact total, so the remaining pages are
+  // fetched in parallel instead of one slow round-trip after another.
+  const PAGE = 1000;
+  const first = await admin
+    .from("tasks")
+    .select("assignee_id, status, completed_at", { count: "exact" })
+    .eq("archived", false)
+    .range(0, PAGE - 1);
+  if (first.error) throw first.error;
+  const tasks: ReportTask[] = [...((first.data ?? []) as ReportTask[])];
+  const total = first.count ?? tasks.length;
+  const starts: number[] = [];
+  for (let from = PAGE; from < total; from += PAGE) starts.push(from);
+  const restPages = await Promise.all(
+    starts.map((from) =>
+      admin.from("tasks").select("assignee_id, status, completed_at").eq("archived", false).range(from, from + PAGE - 1),
+    ),
+  );
+  for (const r of restPages) {
+    if (r.error) throw r.error;
+    tasks.push(...((r.data ?? []) as ReportTask[]));
   }
   const { members, overall } = aggregateReport(tasks, people ?? [], range);
 
