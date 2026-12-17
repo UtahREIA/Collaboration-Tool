@@ -21,6 +21,24 @@ export function resolveRange(preset: RangePreset, from?: string, to?: string, no
   }
 }
 
+export type Bucket = "completed" | "inProgress" | "open";
+
+/**
+ * Which report column a task belongs to, or null if it belongs to none
+ * (e.g. a task completed outside the range). Mirrors aggregateReport so the
+ * drill-down drawer and detailed CSV stay consistent with the tallies.
+ */
+export function taskBucket(status: string, completedAt: string | null, range: DateRange): Bucket | null {
+  if (status === "done") {
+    return completedAt && completedAt.slice(0, 10) >= range.start && completedAt.slice(0, 10) <= range.end
+      ? "completed"
+      : null;
+  }
+  if (status === "in_progress") return "inProgress";
+  if (status === "todo") return "open";
+  return null;
+}
+
 export type ReportTask = { assignee_id: string | null; status: string; completed_at: string | null };
 export type Person = { id: string; full_name: string | null; email: string };
 export type MemberRow = { id: string; name: string; completed: number; inProgress: number; open: number };
