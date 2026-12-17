@@ -36,13 +36,23 @@ export default async function ProjectPage({
   if (pErr) throw pErr;
   if (!project) notFound();
 
-  const [tasksRes, peopleRes] = await Promise.all([
-    supabase.from("tasks").select("*").eq("project_id", id).eq("archived", false).order("created_at"),
-    supabase.from("people").select("id, full_name, email, avatar_url"),
-  ]);
-  if (tasksRes.error) throw tasksRes.error;
+  // Page past PostgREST's 1000-row cap so large projects (e.g. Weekly Tasks,
+  // ~3k tasks) don't silently drop their newest tasks from the board/list.
+  const peopleRes = await supabase.from("people").select("id, full_name, email, avatar_url");
   if (peopleRes.error) throw peopleRes.error;
-  const tasks = (tasksRes.data ?? []) as Task[];
+  const tasks: Task[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .from("tasks")
+      .select("*")
+      .eq("project_id", id)
+      .eq("archived", false)
+      .order("created_at")
+      .range(from, from + 999);
+    if (error) throw error;
+    tasks.push(...((data ?? []) as Task[]));
+    if (!data || data.length < 1000) break;
+  }
   const assignees: Record<string, { name: string; avatar_url: string | null }> = Object.fromEntries(
     (peopleRes.data ?? []).map((p) => [p.id, { name: p.full_name || p.email, avatar_url: p.avatar_url }]),
   );
