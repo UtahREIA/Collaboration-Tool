@@ -37,6 +37,11 @@ const ONLY = (((args.find((a) => a.startsWith("--only=")) || "").split("=")[1]) 
 // How many top-level tasks to process at once. On a flaky link this overlaps
 // stalled requests instead of blocking on each one. Tunable via env.
 const CONCURRENCY = Math.max(1, Number(process.env.MIGRATE_CONCURRENCY || 8));
+// Backfill mode: don't walk Asana projects. Instead iterate the already-migrated
+// Blueprint tasks (by asana_gid) and fill in comments/attachments. Honours
+// --skip-comments / --skip-attachments, so `--backfill --skip-attachments` is
+// comments-only. Resumable via its own checkpoint.
+const BACKFILL = args.includes("--backfill");
 const envArg = args.find((a) => !a.startsWith("--"));
 
 // ---------- env loading (merge file into process.env without overriding) ----------
@@ -322,19 +327,23 @@ async function importAttachments(taskGid, taskUuid) {
     }
     report.attachments++;
     if (DRY_RUN) continue;
-    let fileRes;
+    let buf, ct;
     try {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 120000); // attachments can be large
-      try { fileRes = await fetch(dl, { signal: ctrl.signal }); } finally { clearTimeout(timer); }
+      try {
+        const fileRes = await fetch(dl, { signal: ctrl.signal });
+        if (!fileRes.ok) { report.attachmentsSkipped++; report.attachments--; continue; }
+        // Read the body while the abort timer is still armed, so a stalled
+        // download aborts and retries instead of hanging the worker forever.
+        buf = Buffer.from(await fileRes.arrayBuffer());
+        ct = att.content_type || fileRes.headers.get("content-type") || "application/octet-stream";
+      } finally { clearTimeout(timer); }
     } catch (e) {
       report.attachmentsSkipped++; report.attachments--; report.errors.push(`download ${att.gid}: ${e.message}`); continue;
     }
-    if (!fileRes.ok) { report.attachmentsSkipped++; report.attachments--; continue; }
-    const buf = Buffer.from(await fileRes.arrayBuffer());
     if (buf.length > MAX_BYTES) { report.attachmentsSkipped++; report.attachments--; continue; }
     const path = `${taskUuid}/${crypto.randomUUID()}-${safeName(att.name)}`;
-    const ct = att.content_type || fileRes.headers.get("content-type") || "application/octet-stream";
     const up = await supa.storage.from("attachments").upload(path, buf, { contentType: ct, upsert: false });
     if (up.error) { report.errors.push(`upload ${att.gid}: ${up.error.message}`); report.attachments--; continue; }
     report.bytes += buf.length;
@@ -419,10 +428,82 @@ async function listProjects(wsGid) {
   return out;
 }
 
+// Load every already-migrated Blueprint task (id + asana_gid), paging past the row cap.
+async function fetchAllBlueprintTasks() {
+  const out = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supa
+      .from("tasks")
+      .select("id, asana_gid")
+      .not("asana_gid", "is", null)
+      .eq("archived", false)
+      .order("id")
+      .range(from, from + 999);
+    if (error) throw new Error(`load tasks: ${error.message}`);
+    out.push(...data);
+    if (data.length < 1000) break;
+  }
+  return out;
+}
+
+// Backfill comments/attachments onto existing tasks (no Asana project walk).
+async function backfillExtras() {
+  // Per-mode checkpoint so a comments-only and an attachments-only run don't
+  // share state (a task "done" for comments must still be processed for attachments).
+  const mode = SKIP_COMMENTS ? "attachments" : SKIP_ATTACHMENTS ? "comments" : "extras";
+  const CKPT_BF = `scripts/asana-migration/.backfill-${mode}.json`;
+  const done = new Set(existsSync(CKPT_BF) ? JSON.parse(readFileSync(CKPT_BF, "utf8")).doneTaskIds || [] : []);
+  const saveBf = () => writeFileSync(CKPT_BF, JSON.stringify({ doneTaskIds: [...done] }, null, 2));
+
+  const all = await fetchAllBlueprintTasks();
+  const todo = all.filter((t) => !done.has(t.id));
+  const what = [!SKIP_COMMENTS && "comments", !SKIP_ATTACHMENTS && "attachments"].filter(Boolean).join(" + ") || "nothing";
+  console.log(`backfill ${what}: ${todo.length} tasks (of ${all.length}; ${done.size} already done)  concurrency ${CONCURRENCY}\n`);
+
+  let n = 0, failed = 0, idx = 0;
+  const worker = async () => {
+    while (idx < todo.length) {
+      const t = todo[idx++];
+      try {
+        if (!SKIP_COMMENTS) await importComments(t.asana_gid, t.id);
+        if (!SKIP_ATTACHMENTS) await importAttachments(t.asana_gid, t.id);
+        done.add(t.id);
+      } catch (e) {
+        failed++;
+        report.errors.push(`backfill task ${t.asana_gid}: ${e.message}`);
+        console.log(`   !! task ${t.asana_gid} failed (continuing): ${String(e.message).slice(0, 80)}`);
+      }
+      if (++n % 100 === 0) {
+        console.log(`   ...${n}/${todo.length} tasks  (comments ${report.comments}, attachments ${report.attachments})`);
+        saveBf();
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, todo.length) }, worker));
+  saveBf();
+  console.log(`\nbackfill done: ${n} tasks processed, ${failed} failed`);
+}
+
 async function main() {
   console.log(`\nAsana -> Task Manager migration  ${DRY_RUN ? "(DRY RUN: no writes)" : "(LIVE)"}`);
-  if (SKIP_COMMENTS || SKIP_ATTACHMENTS) console.log(`fast pass: skipping ${[SKIP_COMMENTS && "comments", SKIP_ATTACHMENTS && "attachments"].filter(Boolean).join(" + ")} (backfill later)`);
+  if (!BACKFILL && (SKIP_COMMENTS || SKIP_ATTACHMENTS)) console.log(`fast pass: skipping ${[SKIP_COMMENTS && "comments", SKIP_ATTACHMENTS && "attachments"].filter(Boolean).join(" + ")} (backfill later)`);
   await loadProfiles();
+
+  if (BACKFILL) {
+    console.log(`BACKFILL mode: comments/attachments onto existing tasks  (timeout ${REQUEST_TIMEOUT_MS}ms)`);
+    await backfillExtras();
+    console.log("\n==================  BACKFILL SUMMARY  ==================");
+    console.log(`Comments:            ${report.comments}`);
+    console.log(`Attachments copied:  ${report.attachments}  (${(report.bytes / 1048576).toFixed(1)} MB)`);
+    console.log(`Attachments noted:   ${report.attachmentsSkipped}  (external or >25MB)`);
+    if (report.errors.length) {
+      console.log(`\nERRORS (${report.errors.length}):`);
+      for (const e of report.errors.slice(0, 50)) console.log("  - " + e);
+    }
+    console.log("\nDone. Re-run anytime to resume/repair (idempotent).");
+    return;
+  }
+
   await loadExistingProjects();
 
   let wsGid = ASANA_WORKSPACE;
