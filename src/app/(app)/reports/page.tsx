@@ -6,6 +6,7 @@ import { aggregateReport, resolveRange, type RangePreset, type ReportTask } from
 import ReportFilters from "@/components/ReportFilters";
 import ExportReportButton from "@/components/ExportReportButton";
 import ReportAutoRefresh from "@/components/ReportAutoRefresh";
+import ReportTable from "@/components/ReportTable";
 
 // Always render against the current database so newly assigned/moved tasks show
 // up; combined with ReportAutoRefresh this keeps the table live.
@@ -60,7 +61,7 @@ export default async function ReportsPage({
         <h1 className="text-2xl font-semibold">Reports</h1>
         <div className="flex items-center gap-3">
           <ReportAutoRefresh />
-          <ExportReportButton members={members} overall={overall} range={range} />
+          <ExportReportButton range={{ start: range.start, end: range.end }} />
         </div>
       </div>
       <ReportFilters preset={preset} from={range.start} to={range.end} />
@@ -77,29 +78,9 @@ export default async function ReportsPage({
       </div>
       <p className="text-xs text-stone-500 dark:text-stone-400">
         Completed is counted for the selected range. In Progress and Open are the current snapshot.
+        Click any number to see the tasks behind it.
       </p>
-      <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-stone-200 text-left dark:border-stone-700">
-              <th className="p-3">Member</th>
-              <th className="p-3">Completed</th>
-              <th className="p-3">In Progress</th>
-              <th className="p-3">Open</th>
-            </tr>
-          </thead>
-          <tbody>
-            {members.map((m) => (
-              <tr key={m.id} className="border-b border-stone-100 last:border-0 dark:border-stone-800">
-                <td className="p-3">{m.name}</td>
-                <td className="p-3">{m.completed}</td>
-                <td className="p-3">{m.inProgress}</td>
-                <td className="p-3">{m.open}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ReportTable members={members} range={{ start: range.start, end: range.end }} />
     </div>
   );
 }
