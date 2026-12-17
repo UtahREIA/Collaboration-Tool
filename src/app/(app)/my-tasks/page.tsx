@@ -5,30 +5,60 @@ import { currentProfile } from "@/lib/auth";
 import { groupByPriority } from "@/lib/priority";
 import { priorityLabel } from "@/components/PriorityBadge";
 import TaskRow from "@/components/TaskRow";
+import MyTasksPeriodFilter from "@/components/MyTasksPeriodFilter";
 import { loadLabelsByTask } from "@/lib/taskLabels";
+import { resolveRange, type RangePreset } from "@/lib/reports";
 import type { Task } from "@/lib/types";
 
 // Cap the completed list so a person with thousands of finished tasks
 // (e.g. migrated history) gets a fast page; newest-completed first.
 const COMPLETED_LIMIT = 500;
+const PERIODS: RangePreset[] = ["day", "week", "month", "year", "custom"];
+
+// Exclusive upper bound: the day after `end`, so the whole end day is included.
+function nextDay(end: string): string {
+  const d = new Date(`${end}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
 
 export default async function MyTasksPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; preset?: string; from?: string; to?: string }>;
 }) {
   const sp = await searchParams;
   const tab = sp.tab === "completed" ? "completed" : "active";
+  const period: RangePreset | "all" = PERIODS.includes(sp.preset as RangePreset) ? (sp.preset as RangePreset) : "all";
+  const range = period === "all" ? null : resolveRange(period, sp.from, sp.to);
 
   const supabase = await createClient();
   const profile = await currentProfile(supabase);
   if (!profile) return null;
 
-  const base = supabase.from("tasks").select("*").eq("assignee_id", profile.id).eq("archived", false);
-  const { data, error } =
-    tab === "completed"
-      ? await base.eq("status", "done").order("completed_at", { ascending: false, nullsFirst: false }).limit(COMPLETED_LIMIT)
-      : await base.neq("status", "done");
+  let data: Task[] | null = null;
+  let error: { message: string } | null = null;
+  if (tab === "completed") {
+    let q = supabase
+      .from("tasks")
+      .select("*")
+      .eq("assignee_id", profile.id)
+      .eq("archived", false)
+      .eq("status", "done");
+    if (range) q = q.gte("completed_at", range.start).lt("completed_at", nextDay(range.end));
+    const res = await q.order("completed_at", { ascending: false, nullsFirst: false }).limit(COMPLETED_LIMIT);
+    data = res.data as Task[] | null;
+    error = res.error;
+  } else {
+    const res = await supabase
+      .from("tasks")
+      .select("*")
+      .eq("assignee_id", profile.id)
+      .eq("archived", false)
+      .neq("status", "done");
+    data = res.data as Task[] | null;
+    error = res.error;
+  }
   if (error) throw error;
 
   const tasks = (data ?? []) as Task[];
@@ -55,25 +85,32 @@ export default async function MyTasksPage({
       </div>
 
       {tab === "completed" ? (
-        tasks.length === 0 ? (
-          <div className="card mt-4 flex flex-col items-center gap-2 p-8 text-center text-stone-600 dark:text-stone-300">
-            <CheckCircle2 size={32} className="text-amber-600 dark:text-amber-400" />
-            <p>No completed tasks yet.</p>
-          </div>
-        ) : (
-          <>
-            <ul className="card mt-4 px-4">
-              {tasks.map((t) => (
-                <TaskRow key={t.id} task={t} labels={labelsByTask[t.id]} />
-              ))}
-            </ul>
-            {tasks.length === COMPLETED_LIMIT && (
-              <p className="mt-3 text-sm text-stone-500 dark:text-stone-400">
-                Showing your {COMPLETED_LIMIT} most recently completed tasks.
-              </p>
-            )}
-          </>
-        )
+        <>
+          <MyTasksPeriodFilter
+            preset={period}
+            from={range?.start ?? ""}
+            to={range?.end ?? ""}
+          />
+          {tasks.length === 0 ? (
+            <div className="card mt-4 flex flex-col items-center gap-2 p-8 text-center text-stone-600 dark:text-stone-300">
+              <CheckCircle2 size={32} className="text-amber-600 dark:text-amber-400" />
+              <p>{range ? "No tasks completed in this period." : "No completed tasks yet."}</p>
+            </div>
+          ) : (
+            <>
+              <ul className="card mt-4 px-4">
+                {tasks.map((t) => (
+                  <TaskRow key={t.id} task={t} labels={labelsByTask[t.id]} />
+                ))}
+              </ul>
+              {tasks.length === COMPLETED_LIMIT && (
+                <p className="mt-3 text-sm text-stone-500 dark:text-stone-400">
+                  Showing your {COMPLETED_LIMIT} most recently completed tasks{range ? " in this period" : ""}.
+                </p>
+              )}
+            </>
+          )}
+        </>
       ) : groups.length === 0 ? (
         <div className="card mt-4 flex flex-col items-center gap-2 p-8 text-center text-stone-600 dark:text-stone-300">
           <ClipboardList size={32} className="text-amber-600 dark:text-amber-400" />
