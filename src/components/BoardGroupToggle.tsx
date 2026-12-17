@@ -9,7 +9,7 @@ export default function BoardGroupToggle({ basePath, group }: { basePath: string
     { key: "assignee", label: "Assignee" },
   ];
   return (
-    <nav aria-label="Group board by" className="flex items-center gap-1">
+    <nav aria-label="Group board by" className="flex flex-wrap items-center gap-1">
       <span className="mr-1 text-sm text-stone-600 dark:text-stone-300">Group by</span>
       {items.map((i) => (
         <Link

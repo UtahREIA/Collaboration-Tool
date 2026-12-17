@@ -85,7 +85,8 @@ export async function GET(req: Request): Promise<Response> {
   );
 
   if (wantCsv) {
-    const csv = toDetailedCsv(rows, range);
+    // Export intentionally covers Completed and In Progress only (not Open).
+    const csv = toDetailedCsv(rows.filter((r) => r.status !== "Open"), range);
     return new Response(csv, {
       status: 200,
       headers: {
