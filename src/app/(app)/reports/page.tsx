@@ -4,6 +4,12 @@ import { currentProfile } from "@/lib/auth";
 import { aggregateReport, resolveRange, type RangePreset } from "@/lib/reports";
 import ReportFilters from "@/components/ReportFilters";
 import ExportReportButton from "@/components/ExportReportButton";
+import ReportAutoRefresh from "@/components/ReportAutoRefresh";
+
+// Always render against the current database so newly assigned/moved tasks show
+// up; combined with ReportAutoRefresh this keeps the table live.
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 const PRESETS: RangePreset[] = ["day", "week", "month", "year", "custom"];
 
@@ -38,7 +44,10 @@ export default async function ReportsPage({
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Reports</h1>
-        <ExportReportButton members={members} overall={overall} range={range} />
+        <div className="flex items-center gap-3">
+          <ReportAutoRefresh />
+          <ExportReportButton members={members} overall={overall} range={range} />
+        </div>
       </div>
       <ReportFilters preset={preset} from={range.start} to={range.end} />
       <div className="grid gap-4 sm:grid-cols-3">
