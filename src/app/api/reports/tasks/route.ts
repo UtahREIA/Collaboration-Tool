@@ -46,19 +46,29 @@ export async function GET(req: Request): Promise<Response> {
   const nameOf = new Map((people ?? []).map((p) => [p.id, p.full_name || p.email]));
   const projectOf = new Map((projects ?? []).map((p) => [p.id, p.name]));
 
-  // Page past PostgREST's 1000-row cap so every task is considered.
-  const tasks: TaskRow[] = [];
-  for (let from = 0; ; from += 1000) {
+  // Page past PostgREST's 1000-row cap. The first page carries the exact total,
+  // so the rest are fetched in parallel rather than serially.
+  const cols = "id, title, assignee_id, project_id, status, due_date, completed_at";
+  const PAGE = 1000;
+  const page = (from: number, withCount = false) => {
     let q = admin
       .from("tasks")
-      .select("id, title, assignee_id, project_id, status, due_date, completed_at")
+      .select(cols, withCount ? { count: "exact" } : undefined)
       .eq("archived", false)
-      .range(from, from + 999);
+      .range(from, from + PAGE - 1);
     if (assignee) q = q.eq("assignee_id", assignee);
-    const { data, error } = await q;
-    if (error || !data || data.length === 0) break;
-    tasks.push(...(data as TaskRow[]));
-    if (data.length < 1000) break;
+    return q;
+  };
+  const first = await page(0, true);
+  if (first.error) return new Response("Query failed.", { status: 500 });
+  const tasks: TaskRow[] = [...((first.data ?? []) as TaskRow[])];
+  const total = first.count ?? tasks.length;
+  const starts: number[] = [];
+  for (let from = PAGE; from < total; from += PAGE) starts.push(from);
+  const restPages = await Promise.all(starts.map((from) => page(from)));
+  for (const r of restPages) {
+    if (r.error) return new Response("Query failed.", { status: 500 });
+    tasks.push(...((r.data ?? []) as TaskRow[]));
   }
 
   const rows: CsvDetailRow[] = [];
