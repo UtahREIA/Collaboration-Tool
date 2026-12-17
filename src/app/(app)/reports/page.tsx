@@ -1,7 +1,8 @@
 import { CheckCircle2, Clock, Circle } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { currentProfile } from "@/lib/auth";
-import { aggregateReport, resolveRange, type RangePreset } from "@/lib/reports";
+import { aggregateReport, resolveRange, type RangePreset, type ReportTask } from "@/lib/reports";
 import ReportFilters from "@/components/ReportFilters";
 import ExportReportButton from "@/components/ExportReportButton";
 import ReportAutoRefresh from "@/components/ReportAutoRefresh";
@@ -27,12 +28,25 @@ export default async function ReportsPage({
   const preset: RangePreset = PRESETS.includes(sp.preset as RangePreset) ? (sp.preset as RangePreset) : "week";
   const range = resolveRange(preset, sp.from, sp.to);
 
-  const { data: people } = await supabase.from("people").select("id, full_name, email").order("full_name");
-  const { data: tasks } = await supabase
-    .from("tasks")
-    .select("assignee_id, status, completed_at")
-    .eq("archived", false);
-  const { members, overall } = aggregateReport(tasks ?? [], people ?? [], range);
+  // This is an org-wide admin report (gated above). Read with the service-role
+  // client so per-member tallies reflect EVERY task, not just the rows the
+  // signed-in user can see under RLS.
+  const admin = createAdminClient();
+  const { data: people } = await admin.from("people").select("id, full_name, email").order("full_name");
+
+  // Page past PostgREST's default row cap so all tasks are counted, not the first 1000.
+  const tasks: ReportTask[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await admin
+      .from("tasks")
+      .select("assignee_id, status, completed_at")
+      .eq("archived", false)
+      .range(from, from + 999);
+    if (error || !data || data.length === 0) break;
+    tasks.push(...(data as ReportTask[]));
+    if (data.length < 1000) break;
+  }
+  const { members, overall } = aggregateReport(tasks, people ?? [], range);
 
   const stats = [
     { label: "Completed", value: overall.completed, Icon: CheckCircle2, note: `${range.start} to ${range.end}` },
