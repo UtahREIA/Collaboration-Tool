@@ -4,6 +4,7 @@ import { useId, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { setStatus } from "@/app/(app)/my-tasks/actions";
+import { celebrate } from "@/lib/celebrate";
 import { STATUS_OPTIONS } from "@/lib/status";
 import type { Status, Task } from "@/lib/types";
 import PriorityBadge from "./PriorityBadge";
@@ -25,13 +26,16 @@ export default function BoardColumn({ columnLabel, tasks, assignees, labelsByTas
   const [error, setError] = useState<string | null>(null);
   const headingId = `col-${useId()}`;
 
-  function move(id: string, next: Status) {
+  function move(id: string, next: Status, was: Status) {
     setError(null);
     start(async () => {
       try {
         const result = await setStatus(id, next);
         if ("error" in result) setError(result.error);
-        else router.refresh();
+        else {
+          if (next === "done" && was !== "done") celebrate();
+          router.refresh();
+        }
       } catch {
         setError("Something went wrong. Please try again.");
       }
@@ -65,7 +69,7 @@ export default function BoardColumn({ columnLabel, tasks, assignees, labelsByTas
               aria-label={`Move ${t.title}`}
               value={t.status}
               disabled={pending}
-              onChange={(e) => move(t.id, e.target.value as Status)}
+              onChange={(e) => move(t.id, e.target.value as Status, t.status)}
               className="input mt-1 !w-auto !px-1 !py-0.5 text-xs"
             >
               {STATUS_OPTIONS.map((o) => (
