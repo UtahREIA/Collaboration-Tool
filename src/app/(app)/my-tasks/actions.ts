@@ -140,6 +140,28 @@ export async function setStatus(id: string, status: Status): Promise<ActionResul
   return updateTask(id, { status });
 }
 
+// Personal pin/favorite: each person stars their own tasks (RLS keeps stars
+// private). Mirrors project stars. `starred` is the desired next state.
+export async function toggleTaskStar(id: string, starred: boolean): Promise<ActionResult> {
+  if (!UUID_RE.test(id)) return { error: NOT_PERMITTED };
+  const supabase = await createClient();
+  const profile = await currentProfile(supabase);
+  if (!profile) return { error: "You are signed out. Please sign in again." };
+  if (starred) {
+    const { error } = await supabase.from("task_stars").insert({ profile_id: profile.id, task_id: id });
+    if (error && error.code !== "23505") return { error: "Couldn't pin the task." }; // 23505 = already pinned
+  } else {
+    const { error } = await supabase.from("task_stars").delete().eq("profile_id", profile.id).eq("task_id", id);
+    if (error) return { error: "Couldn't unpin the task." };
+  }
+  // Refresh the places a task appears. The client also calls router.refresh(),
+  // which covers the exact page in view; these cover the rest.
+  revalidatePath("/my-tasks");
+  const { data: t } = await supabase.from("tasks").select("project_id").eq("id", id).maybeSingle();
+  if (t?.project_id) revalidatePath(`/projects/${t.project_id}`);
+  return { ok: true };
+}
+
 export async function trashTask(id: string): Promise<ActionResult> {
   return rpcTask("trash_task", id);
 }

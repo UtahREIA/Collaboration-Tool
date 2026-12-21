@@ -66,6 +66,15 @@ export default async function ProjectPage({
     .eq("profile_id", profile.id)
     .maybeSingle();
 
+  // The caller's personal task pins (RLS returns only their own rows). Pinned
+  // tasks float to the top of each list/column so they stay in view.
+  const { data: taskStarRows } = await supabase.from("task_stars").select("task_id").eq("profile_id", profile.id);
+  const starredIds = new Set((taskStarRows ?? []).map((r) => r.task_id as string));
+  const floatStarred = (arr: Task[]) => [
+    ...arr.filter((t) => starredIds.has(t.id)),
+    ...arr.filter((t) => !starredIds.has(t.id)),
+  ];
+
   const names: Record<string, string> = Object.fromEntries(Object.entries(assignees).map(([pid, v]) => [pid, v.name]));
   const listParams = parseListParams(sp);
   // Apply the quick-filters (and sort) in BOTH views so "Filter By" works on the board too.
@@ -83,6 +92,8 @@ export default async function ProjectPage({
     } else {
       columns = STATUS_OPTIONS.map((o) => ({ key: o.value, label: o.label, tasks: viewTasks.filter((t) => t.status === o.value) }));
     }
+    // Pinned tasks sit at the top of every column.
+    columns = columns.map((c) => ({ ...c, tasks: floatStarred(c.tasks) }));
   }
 
   return (
@@ -116,6 +127,7 @@ export default async function ProjectPage({
               tasks={c.tasks}
               assignees={assignees}
               labelsByTask={labelsByTask}
+              starredIds={starredIds}
             />
             ))}
           </div>
@@ -132,8 +144,8 @@ export default async function ProjectPage({
             </p>
           ) : (
             <ul className="card mt-6 divide-y divide-stone-200 dark:divide-stone-700 px-4">
-              {viewTasks.map((t) => (
-                <TaskRow key={t.id} task={t} assignees={assignees} labels={labelsByTask[t.id]} />
+              {floatStarred(viewTasks).map((t) => (
+                <TaskRow key={t.id} task={t} assignees={assignees} labels={labelsByTask[t.id]} starred={starredIds.has(t.id)} />
               ))}
             </ul>
           )}
