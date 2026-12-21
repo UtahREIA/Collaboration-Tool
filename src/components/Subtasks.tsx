@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Plus } from "lucide-react";
 import { createTask, setStatus, type ActionResult } from "@/app/(app)/my-tasks/actions";
+import { celebrate } from "@/lib/celebrate";
 import { progress, type SubtaskLite } from "@/lib/subtasks";
 
 export default function Subtasks({
@@ -69,7 +70,10 @@ export default function Subtasks({
                   type="checkbox"
                   checked={isDone}
                   disabled={pending}
-                  onChange={(e) => run(() => setStatus(s.id, e.target.checked ? "done" : "todo"))}
+                  onChange={(e) => {
+                    const checking = e.target.checked;
+                    run(() => setStatus(s.id, checking ? "done" : "todo"), checking ? celebrate : undefined);
+                  }}
                   aria-label={`Mark "${s.title}" ${isDone ? "not done" : "done"}`}
                 />
                 <Link href={`/my-tasks/${s.id}`} className={`link ${isDone ? "text-stone-500 dark:text-stone-400 line-through" : ""}`}>
