@@ -21,7 +21,7 @@ export default async function AppLayout({ children, modal }: { children: React.R
 
   const [{ data: projectRows }, { data: starRows }] = await Promise.all([
     supabase.from("projects").select("id,name,pinned").eq("archived", false).order("pinned", { ascending: false }).order("name"),
-    supabase.from("project_stars").select("project_id"), // RLS returns only this user's stars
+    supabase.from("project_stars").select("project_id"), // team-wide stars: any star shows for everyone
   ]);
   const starIds = new Set((starRows ?? []).map((s) => s.project_id));
   const projects = (projectRows ?? []).map((p) => ({ id: p.id, name: p.name, pinned: !!p.pinned, starred: starIds.has(p.id) }));

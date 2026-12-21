@@ -59,12 +59,13 @@ export default async function ProjectPage({
   const labelsByTask = await loadLabelsByTask(supabase, tasks.map((t) => t.id));
   const canDelete = profile.role === "admin" || (project as Project).owner_id === profile.id;
   const basePath =`/projects/${(project as Project).id}`;
-  const { data: starRow } = await supabase
+  // Stars are team-wide now: starred = any star row exists for this project.
+  const { data: starRows } = await supabase
     .from("project_stars")
     .select("project_id")
     .eq("project_id", id)
-    .eq("profile_id", profile.id)
-    .maybeSingle();
+    .limit(1);
+  const starred = !!(starRows && starRows.length);
 
   // The caller's personal task pins (RLS returns only their own rows). Pinned
   // tasks float to the top of each list/column so they stay in view.
@@ -104,7 +105,7 @@ export default async function ProjectPage({
         <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
           <ProjectStarPin
             projectId={(project as Project).id}
-            starred={!!starRow}
+            starred={starred}
             pinned={!!(project as Project).pinned}
             isAdmin={profile.role === "admin"}
           />

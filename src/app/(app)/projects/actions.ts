@@ -19,21 +19,15 @@ export async function createProject(input: { name: string; description?: string 
   return { ok: true };
 }
 
-// Personal favorite: each person stars their own projects (RLS keeps stars private).
+// Team-wide star: admins only. A starred project is starred for EVERYONE.
+// The admin check is enforced server-side by the set_project_starred RPC.
 export async function toggleStar(id: string, starred: boolean): Promise<ActionResult> {
   const supabase = await createClient();
-  const profile = await currentProfile(supabase);
-  if (!profile) return { error: "You are signed out. Please sign in again." };
-  if (starred) {
-    const { error } = await supabase.from("project_stars").insert({ profile_id: profile.id, project_id: id });
-    if (error && error.code !== "23505") return { error: "Couldn't star the project." }; // 23505 = already starred
-  } else {
-    const { error } = await supabase.from("project_stars").delete().eq("profile_id", profile.id).eq("project_id", id);
-    if (error) return { error: "Couldn't remove the star." };
-  }
+  const { error } = await supabase.rpc("set_project_starred", { p_id: id, p_starred: starred });
+  if (error) return { error: "Only admins can star a project for the team." };
   revalidatePath("/projects");
   revalidatePath(`/projects/${id}`);
-  revalidatePath("/", "layout"); // refresh the sidebar
+  revalidatePath("/", "layout"); // refresh the sidebar for everyone
   return { ok: true };
 }
 
