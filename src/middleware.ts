@@ -12,8 +12,13 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
+  // Public pages (login / signup / reset) need no session, so skip Supabase
+  // entirely — don't pay an auth round-trip to render them. This is a big
+  // latency win: these pages no longer wait on the auth server at all.
+  if (isPublic) return NextResponse.next({ request });
+
   let response = NextResponse.next({ request });
-  let user = null;
+  let authed = false;
   try {
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -30,18 +35,21 @@ export async function middleware(request: NextRequest) {
       },
     });
 
-    // getUser() validates the JWT with Supabase (getSession() alone is not trustworthy here).
-    const result = await supabase.auth.getUser();
-    user = result.data.user;
+    // getClaims() cryptographically verifies the JWT locally against the
+    // project's asymmetric signing key (cached JWKS) — no per-request round-trip
+    // to the auth server, unlike getUser(). It still refreshes an about-to-expire
+    // session first (writing refreshed cookies via setAll above). This is the
+    // main per-click latency win.
+    const { data } = await supabase.auth.getClaims();
+    authed = !!data?.claims?.sub;
   } catch {
-    if (isPublic) return NextResponse.next({ request });
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
     return NextResponse.redirect(url);
   }
 
-  if (!user && !isPublic) {
+  if (!authed) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
