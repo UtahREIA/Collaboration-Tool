@@ -292,7 +292,10 @@ async function importComments(taskGid, taskUuid) {
   }
 }
 
-const MAX_BYTES = 25 * 1024 * 1024;
+// App attachments are capped at 25 MB, but a one-off rescue of oversized
+// Asana-hosted files can raise this via MIGRATE_MAX_BYTES (the attachments
+// bucket's own file_size_limit must also allow it).
+const MAX_BYTES = Number(process.env.MIGRATE_MAX_BYTES) || 25 * 1024 * 1024;
 function safeName(name) {
   return (name || "file").replace(/[^a-zA-Z0-9._-]/g, "_").slice(-80);
 }
@@ -330,7 +333,9 @@ async function importAttachments(taskGid, taskUuid) {
     let buf, ct;
     try {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 120000); // attachments can be large
+      // Large files on a slow link need a generous ceiling; override with
+      // MIGRATE_DOWNLOAD_TIMEOUT_MS for the oversized-attachment rescue.
+      const timer = setTimeout(() => ctrl.abort(), Number(process.env.MIGRATE_DOWNLOAD_TIMEOUT_MS) || 120000);
       try {
         const fileRes = await fetch(dl, { signal: ctrl.signal });
         if (!fileRes.ok) { report.attachmentsSkipped++; report.attachments--; continue; }
@@ -451,11 +456,21 @@ async function backfillExtras() {
   // Per-mode checkpoint so a comments-only and an attachments-only run don't
   // share state (a task "done" for comments must still be processed for attachments).
   const mode = SKIP_COMMENTS ? "attachments" : SKIP_ATTACHMENTS ? "comments" : "extras";
-  const CKPT_BF = `scripts/asana-migration/.backfill-${mode}.json`;
-  const done = new Set(existsSync(CKPT_BF) ? JSON.parse(readFileSync(CKPT_BF, "utf8")).doneTaskIds || [] : []);
-  const saveBf = () => writeFileSync(CKPT_BF, JSON.stringify({ doneTaskIds: [...done] }, null, 2));
+  // Targeted rescue: process only these Blueprint task ids and IGNORE the shared
+  // checkpoint (those ids are already marked done there from the full run), and
+  // never write back to it.
+  const onlyIds = (process.env.MIGRATE_ONLY_TASK_IDS || "").split(",").map((s) => s.trim()).filter(Boolean);
+  const targeted = onlyIds.length > 0;
+  const CKPT_BF = targeted ? null : `scripts/asana-migration/.backfill-${mode}.json`;
+  const done = new Set(CKPT_BF && existsSync(CKPT_BF) ? JSON.parse(readFileSync(CKPT_BF, "utf8")).doneTaskIds || [] : []);
+  const saveBf = () => { if (CKPT_BF) writeFileSync(CKPT_BF, JSON.stringify({ doneTaskIds: [...done] }, null, 2)); };
 
-  const all = await fetchAllBlueprintTasks();
+  let all = await fetchAllBlueprintTasks();
+  if (targeted) {
+    const want = new Set(onlyIds);
+    all = all.filter((t) => want.has(t.id));
+    console.log(`--targeted: restricted to ${all.length} task(s)`);
+  }
   const todo = all.filter((t) => !done.has(t.id));
   const what = [!SKIP_COMMENTS && "comments", !SKIP_ATTACHMENTS && "attachments"].filter(Boolean).join(" + ") || "nothing";
   console.log(`backfill ${what}: ${todo.length} tasks (of ${all.length}; ${done.size} already done)  concurrency ${CONCURRENCY}\n`);
