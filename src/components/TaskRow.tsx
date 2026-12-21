@@ -4,6 +4,7 @@ import type { Status, Task } from "@/lib/types";
 import PriorityBadge from "./PriorityBadge";
 import Avatar from "./Avatar";
 import TaskCheckbox from "./TaskCheckbox";
+import TaskStar from "./TaskStar";
 import LabelChips from "./LabelChips";
 import CopyLinkButton from "./CopyLinkButton";
 import type { Label } from "@/lib/taskLabels";
@@ -12,7 +13,7 @@ const STATUS_LABEL: Record<Status, string> = { todo: "To do", in_progress: "In p
 
 type Assignees = Record<string, { name: string; avatar_url: string | null }>;
 
-export default function TaskRow({ task, assignees, labels }: { task: Task; assignees?: Assignees; labels?: Label[] }) {
+export default function TaskRow({ task, assignees, labels, starred }: { task: Task; assignees?: Assignees; labels?: Label[]; starred?: boolean }) {
   const a = task.assignee_id ? assignees?.[task.assignee_id] : undefined;
   const done = task.status === "done";
   const todayISO = new Date().toISOString().slice(0, 10);
@@ -24,6 +25,7 @@ export default function TaskRow({ task, assignees, labels }: { task: Task; assig
           <ChevronRight size={16} />
         </Link>
         <TaskCheckbox taskId={task.id} status={task.status} />
+        <TaskStar taskId={task.id} starred={!!starred} />
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
           <Link
             href={`/my-tasks/${task.id}`}

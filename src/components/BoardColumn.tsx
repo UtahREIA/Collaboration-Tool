@@ -11,6 +11,7 @@ import PriorityBadge from "./PriorityBadge";
 import Avatar from "./Avatar";
 import LabelChips from "./LabelChips";
 import TaskCheckbox from "./TaskCheckbox";
+import TaskStar from "./TaskStar";
 import type { Label } from "@/lib/taskLabels";
 
 type Props = {
@@ -18,9 +19,10 @@ type Props = {
   tasks: Task[];
   assignees: Record<string, { name: string; avatar_url: string | null }>;
   labelsByTask?: Record<string, Label[]>;
+  starredIds?: Set<string>;
 };
 
-export default function BoardColumn({ columnLabel, tasks, assignees, labelsByTask }: Props) {
+export default function BoardColumn({ columnLabel, tasks, assignees, labelsByTask, starredIds }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +53,7 @@ export default function BoardColumn({ columnLabel, tasks, assignees, labelsByTas
           <li key={t.id} className="card p-2 transition-shadow hover:shadow-md">
             <div className="flex items-center gap-1.5">
               <TaskCheckbox taskId={t.id} status={t.status} size={16} />
+              <TaskStar taskId={t.id} starred={!!starredIds?.has(t.id)} size={14} />
               <Link href={`/my-tasks/${t.id}`} className="link font-medium">{t.title}</Link>
             </div>
             <div className="mt-1 empty:hidden"><LabelChips labels={labelsByTask?.[t.id]} /></div>

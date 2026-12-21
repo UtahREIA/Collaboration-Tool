@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, ClipboardList, CheckCircle2 } from "lucide-react";
+import { Plus, ClipboardList, CheckCircle2, Star } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { currentProfile } from "@/lib/auth";
 import { groupByPriority } from "@/lib/priority";
@@ -63,7 +63,15 @@ export default async function MyTasksPage({
 
   const tasks = (data ?? []) as Task[];
   const labelsByTask = await loadLabelsByTask(supabase, tasks.map((t) => t.id));
-  const groups = tab === "active" ? groupByPriority(tasks) : [];
+
+  // The caller's personal pins (RLS returns only their own task_stars rows).
+  const { data: starRows } = await supabase.from("task_stars").select("task_id").eq("profile_id", profile.id);
+  const starredIds = new Set((starRows ?? []).map((r) => r.task_id as string));
+
+  // Active tab: pinned tasks float into their own section at the top and are
+  // left out of the priority groups below (no duplicates).
+  const pinned = tab === "active" ? tasks.filter((t) => starredIds.has(t.id)) : [];
+  const groups = tab === "active" ? groupByPriority(tasks.filter((t) => !starredIds.has(t.id))) : [];
 
   const tabClass = (active: boolean) =>
     `rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
@@ -100,7 +108,7 @@ export default async function MyTasksPage({
             <>
               <ul className="card mt-4 px-4">
                 {tasks.map((t) => (
-                  <TaskRow key={t.id} task={t} labels={labelsByTask[t.id]} />
+                  <TaskRow key={t.id} task={t} labels={labelsByTask[t.id]} starred={starredIds.has(t.id)} />
                 ))}
               </ul>
               {tasks.length === COMPLETED_LIMIT && (
@@ -111,24 +119,39 @@ export default async function MyTasksPage({
             </>
           )}
         </>
-      ) : groups.length === 0 ? (
+      ) : pinned.length === 0 && groups.length === 0 ? (
         <div className="card mt-4 flex flex-col items-center gap-2 p-8 text-center text-stone-600 dark:text-stone-300">
           <ClipboardList size={32} className="text-amber-600 dark:text-amber-400" />
           <p>No tasks assigned to you.</p>
         </div>
       ) : (
-        groups.map((g) => (
-          <section key={g.priority} aria-labelledby={`group-${g.priority}`} className="mt-6">
-            <h2 id={`group-${g.priority}`} className="text-lg font-semibold">
-              {priorityLabel(g.priority)} priority
-            </h2>
-            <ul className="card mt-2 px-4">
-              {g.tasks.map((t) => (
-                <TaskRow key={t.id} task={t} labels={labelsByTask[t.id]} />
-              ))}
-            </ul>
-          </section>
-        ))
+        <>
+          {pinned.length > 0 && (
+            <section aria-labelledby="group-pinned" className="mt-6">
+              <h2 id="group-pinned" className="flex items-center gap-2 text-lg font-semibold">
+                <Star size={18} className="fill-amber-500 text-amber-500" aria-hidden="true" />
+                Pinned
+              </h2>
+              <ul className="card mt-2 px-4">
+                {pinned.map((t) => (
+                  <TaskRow key={t.id} task={t} labels={labelsByTask[t.id]} starred />
+                ))}
+              </ul>
+            </section>
+          )}
+          {groups.map((g) => (
+            <section key={g.priority} aria-labelledby={`group-${g.priority}`} className="mt-6">
+              <h2 id={`group-${g.priority}`} className="text-lg font-semibold">
+                {priorityLabel(g.priority)} priority
+              </h2>
+              <ul className="card mt-2 px-4">
+                {g.tasks.map((t) => (
+                  <TaskRow key={t.id} task={t} labels={labelsByTask[t.id]} starred={starredIds.has(t.id)} />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </>
       )}
     </div>
   );
