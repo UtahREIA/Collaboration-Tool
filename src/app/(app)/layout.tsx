@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { currentProfile } from "@/lib/auth";
 import AppShell from "@/components/AppShell";
+import Celebration from "@/components/Celebration";
 
 async function signOut() {
   "use server";
@@ -37,6 +38,7 @@ export default async function AppLayout({ children, modal }: { children: React.R
       {children}
     </AppShell>
     {modal}
+    <Celebration />
     </>
   );
 }

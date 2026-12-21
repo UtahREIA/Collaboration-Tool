@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createTask, setStatus, trashTask, updateTask } from "@/app/(app)/my-tasks/actions";
 import type { ActionResult } from "@/app/(app)/my-tasks/actions";
 import CopyLinkButton from "@/components/CopyLinkButton";
+import { celebrate } from "@/lib/celebrate";
 import type { Priority, Status, Task } from "@/lib/types";
 import { RULES, sanitizeWeekdays, type CustomUnit, type Rule } from "@/lib/recurrence";
 
@@ -349,7 +350,18 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId, 
           <button type="submit" disabled={pending} className="btn-primary">Save</button>
           {task && (
             <>
-              <button type="button" disabled={pending} onClick={() => run(() => setStatus(task.id, "done"))} className="btn-secondary">
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() =>
+                  run(async () => {
+                    const r = await setStatus(task.id, "done");
+                    if (!("error" in r) && task.status !== "done") celebrate();
+                    return r;
+                  })
+                }
+                className="btn-secondary"
+              >
                 Mark done
               </button>
               {canDelete && (

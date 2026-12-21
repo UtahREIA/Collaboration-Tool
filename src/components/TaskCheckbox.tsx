@@ -3,6 +3,7 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Circle, CheckCircle2 } from "lucide-react";
 import { setStatus } from "@/app/(app)/my-tasks/actions";
+import { celebrate } from "@/lib/celebrate";
 import type { Status } from "@/lib/types";
 
 export default function TaskCheckbox({ taskId, status, size = 20 }: { taskId: string; status: Status; size?: number }) {
@@ -13,7 +14,10 @@ export default function TaskCheckbox({ taskId, status, size = 20 }: { taskId: st
     start(async () => {
       try {
         const r = await setStatus(taskId, done ? "todo" : "done");
-        if (!("error" in r)) router.refresh();
+        if (!("error" in r)) {
+          if (!done) celebrate(); // only when checking off, not when un-checking
+          router.refresh();
+        }
       } catch {
         /* ignore; row stays */
       }
