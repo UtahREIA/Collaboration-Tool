@@ -425,6 +425,9 @@ export async function createTask(input: CreateTaskInput) {
     estimated_minutes: assertEstimate(input.estimated_minutes),
     created_by: actor,
     completed_at: status === "done" ? new Date().toISOString() : null,
+    // Service-role writes have no auth.uid(), so the DB trigger can't infer the
+    // completer. Stamp the MCP actor explicitly (trigger keeps it via coalesce).
+    completed_by: status === "done" ? actor : null,
   };
   const { data, error } = await client.from("tasks").insert(row).select("*").single();
   if (error || !data) throw new ToolError(error?.message ?? "Could not create the task.");
@@ -467,9 +470,16 @@ export async function updateTask(input: UpdateTaskInput) {
     patch.status = input.status;
     if (input.status !== "done") {
       patch.completed_at = null;
+      patch.completed_by = null;
     } else {
-      const { data } = await client.from("tasks").select("completed_at").eq("id", input.task_id).maybeSingle();
+      const { data } = await client.from("tasks").select("completed_at, status").eq("id", input.task_id).maybeSingle();
       patch.completed_at = (data?.completed_at as string | null) ?? new Date().toISOString();
+      // Service-role writes have no auth.uid(), so the DB trigger leaves
+      // completed_by null. Stamp the MCP actor, but only on the transition into
+      // done, so re-saving an already-done task keeps its original completer.
+      if ((data?.status as Status | undefined) !== "done") {
+        patch.completed_by = await resolveActor(client);
+      }
     }
   }
   if (Object.keys(patch).length === 0) throw new ToolError("No fields to update were provided.");
