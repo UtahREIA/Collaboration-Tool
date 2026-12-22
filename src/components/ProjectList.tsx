@@ -10,15 +10,22 @@ type Sort = "name-asc" | "name-desc" | "newest" | "oldest";
 export default function ProjectList({ projects }: { projects: Project[] }) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("name-asc");
+  const [showArchived, setShowArchived] = useState(false);
+
+  // Archived projects are kept but hidden from the main list; surface them in a
+  // separate, collapsed section so they can be found and reopened (unarchive
+  // lives on the project page). Trashed projects were already excluded upstream.
+  const active = useMemo(() => projects.filter((p) => p.active !== false), [projects]);
+  const archived = useMemo(() => projects.filter((p) => p.active === false), [projects]);
 
   const shown = useMemo(() => {
     const term = query.trim().toLowerCase();
     const filtered = term
-      ? projects.filter(
+      ? active.filter(
           (p) =>
             p.name.toLowerCase().includes(term) || (p.description ?? "").toLowerCase().includes(term),
         )
-      : projects;
+      : active;
     const byName = (a: Project, b: Project) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
     const byCreated = (a: Project, b: Project) => (a.created_at ?? "").localeCompare(b.created_at ?? "");
     const cmp: Record<Sort, (a: Project, b: Project) => number> = {
@@ -28,7 +35,12 @@ export default function ProjectList({ projects }: { projects: Project[] }) {
       oldest: byCreated,
     };
     return [...filtered].sort(cmp[sort]);
-  }, [projects, query, sort]);
+  }, [active, query, sort]);
+
+  const archivedSorted = useMemo(
+    () => [...archived].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })),
+    [archived],
+  );
 
   return (
     <>
@@ -59,7 +71,7 @@ export default function ProjectList({ projects }: { projects: Project[] }) {
           <ChevronDown size={16} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-500 dark:text-stone-400" />
         </div>
         <span className="text-sm text-stone-500 dark:text-stone-400 sm:ml-auto">
-          {shown.length} of {projects.length}
+          {shown.length} of {active.length}
         </span>
       </div>
 
@@ -82,6 +94,35 @@ export default function ProjectList({ projects }: { projects: Project[] }) {
             </li>
           ))}
         </ul>
+      )}
+
+      {archivedSorted.length > 0 && (
+        <div className="mt-6">
+          <button
+            type="button"
+            onClick={() => setShowArchived((v) => !v)}
+            aria-expanded={showArchived}
+            className="flex items-center gap-1.5 text-sm font-medium text-stone-600 hover:text-stone-900 dark:text-stone-300 dark:hover:text-stone-100"
+          >
+            <ChevronDown size={16} className={`transition-transform ${showArchived ? "" : "-rotate-90"}`} aria-hidden />
+            Archived ({archivedSorted.length})
+          </button>
+          {showArchived && (
+            <ul className="card mt-2 divide-y divide-stone-200 dark:divide-stone-700">
+              {archivedSorted.map((p) => (
+                <li key={p.id} className="flex items-start gap-3 px-4 py-3">
+                  <FolderKanban size={20} className="mt-0.5 shrink-0 text-stone-400 dark:text-stone-500" />
+                  <div className="min-w-0">
+                    <Link href={`/projects/${p.id}`} className="link font-medium">
+                      {p.name}
+                    </Link>
+                    {p.description && <p className="text-sm text-stone-600 dark:text-stone-300">{p.description}</p>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
     </>
   );

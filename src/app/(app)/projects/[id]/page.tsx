@@ -8,6 +8,7 @@ import BoardGroupToggle from "@/components/BoardGroupToggle";
 import { STATUS_OPTIONS } from "@/lib/status";
 import ProjectDangerZone from "@/components/ProjectDangerZone";
 import ProjectStarPin from "@/components/ProjectStarPin";
+import ArchiveProjectButton from "@/components/ArchiveProjectButton";
 import TaskRow from "@/components/TaskRow";
 import ViewToggle from "@/components/ViewToggle";
 import ListFilter from "@/components/ListFilter";
@@ -101,7 +102,14 @@ export default async function ProjectPage({
     <div>
       <Link href="/projects" className="link text-sm">All projects</Link>
       <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="min-w-0 break-words text-2xl font-semibold">{(project as Project).name}</h1>
+        <h1 className="min-w-0 break-words text-2xl font-semibold">
+          {(project as Project).name}
+          {!(project as Project).active && (
+            <span className="ml-2 align-middle rounded-full bg-stone-200 px-2 py-0.5 text-xs font-medium text-stone-600 dark:bg-stone-700 dark:text-stone-300">
+              Archived
+            </span>
+          )}
+        </h1>
         <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
           <ProjectStarPin
             projectId={(project as Project).id}
@@ -109,6 +117,7 @@ export default async function ProjectPage({
             pinned={!!(project as Project).pinned}
             isAdmin={profile.role === "admin"}
           />
+          {canDelete && <ArchiveProjectButton projectId={(project as Project).id} active={(project as Project).active} />}
           {view === "board" && <BoardGroupToggle basePath={basePath} group={group} />}
           <ViewToggle basePath={basePath} view={view} />
         </div>
