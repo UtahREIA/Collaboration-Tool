@@ -63,9 +63,10 @@ Write: `create_task`, `update_task` (both take **`parent_task_id`** to create or
 re-parent a subtask), `complete_task`, `add_comment`.
 
 Every task returned also carries **`asana_gid`** (its original Asana id, if it was
-imported) and **`completed_by`** (who marked it done — populated for completions
-made in the web app; blank for completions made by the connector or by automation,
-which have no signed-in user).
+imported) and **`completed_by`** (who marked it done — the web app records the
+signed-in user; connector completions are credited to the connector's actor
+profile (`MCP_ACTOR_PROFILE_ID`). Still blank for completions made by other
+automation that has no actor).
 
 `project` and `assignee` accept a name, email, or id — the server resolves them,
 and asks you to disambiguate if a name matches more than one. `parent_task_id` is
