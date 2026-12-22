@@ -30,6 +30,13 @@ function assertDate(value: string | undefined, field: string): string | null {
   return value;
 }
 
+// estimated_minutes: a non-negative whole number of minutes, or null to clear.
+function assertEstimate(value: number | null | undefined): number | null {
+  if (value === undefined || value === null) return null;
+  if (!Number.isInteger(value) || value < 0) throw new ToolError(`estimated_minutes must be a whole number of minutes >= 0 (got "${value}").`);
+  return value;
+}
+
 async function resolveActor(client: Client): Promise<string> {
   const envId = process.env.MCP_ACTOR_PROFILE_ID;
   if (envId && UUID_RE.test(envId)) {
@@ -114,6 +121,7 @@ type TaskRow = {
   priority: Priority;
   status: Status;
   due_date: string | null;
+  estimated_minutes: number | null;
   parent_task_id: string | null;
   created_by: string | null;
   created_at: string;
@@ -128,11 +136,14 @@ type TaskView = {
   status: Status;
   priority: Priority;
   due_date: string | null;
+  estimated_minutes: number | null;
   assignee: string | null;
   assignee_email: string | null;
   project: string | null;
   description: string | null;
   parent_task_id: string | null;
+  recurring: boolean;
+  recurrence_rule: string | null;
   created_at: string;
   completed_at: string | null;
   completed_by: string | null;
@@ -175,13 +186,18 @@ async function completedByMap(client: Client, rows: TaskRow[]): Promise<Map<stri
 async function hydrate(client: Client, rows: TaskRow[]): Promise<TaskView[]> {
   const personIds = [...new Set(rows.flatMap((t) => [t.assignee_id, t.completed_by].filter(Boolean) as string[]))];
   const projectIds = [...new Set(rows.map((t) => t.project_id).filter(Boolean) as string[])];
-  const [peopleRes, projectsRes, completedBy] = await Promise.all([
+  const taskIds = rows.map((t) => t.id);
+  const [peopleRes, projectsRes, recurrenceRes, completedBy] = await Promise.all([
     personIds.length ? client.from("people").select("id, full_name, email").in("id", personIds) : Promise.resolve({ data: [], error: null }),
     projectIds.length ? client.from("projects").select("id, name").in("id", projectIds) : Promise.resolve({ data: [], error: null }),
+    taskIds.length ? client.from("task_recurrence").select("task_id, rule").in("task_id", taskIds).neq("rule", "none") : Promise.resolve({ data: [], error: null }),
     completedByMap(client, rows),
   ]);
   if (peopleRes.error) throw peopleRes.error;
   if (projectsRes.error) throw projectsRes.error;
+  if (recurrenceRes.error) throw recurrenceRes.error;
+  // A task is "recurring" if it has a task_recurrence row with a rule other than none.
+  const ruleByTask = new Map((recurrenceRes.data as { task_id: string; rule: string }[] | null ?? []).map((r) => [r.task_id, r.rule]));
   const people = (peopleRes.data as PersonRow[] | null) ?? [];
   const personName = new Map(people.map((p) => [p.id, p.full_name || p.email]));
   const personEmail = new Map(people.map((p) => [p.id, p.email]));
@@ -196,11 +212,14 @@ async function hydrate(client: Client, rows: TaskRow[]): Promise<TaskView[]> {
       status: t.status,
       priority: t.priority,
       due_date: t.due_date,
+      estimated_minutes: t.estimated_minutes,
       assignee: t.assignee_id ? personName.get(t.assignee_id) ?? "Unknown" : null,
       assignee_email: t.assignee_id ? personEmail.get(t.assignee_id) ?? null : null,
       project: t.project_id ? projectName.get(t.project_id) ?? "Unknown" : null,
       description: t.description,
       parent_task_id: t.parent_task_id,
+      recurring: ruleByTask.has(t.id),
+      recurrence_rule: ruleByTask.get(t.id) ?? null,
       created_at: t.created_at,
       completed_at: t.completed_at,
       completed_by: byColumn ? personName.get(byColumn) ?? "Unknown" : (t.status === "done" ? completedBy.get(t.id) ?? null : null),
@@ -224,7 +243,22 @@ export async function listProjects() {
   // Exclude both trashed (archived) and archived/inactive (active=false) projects.
   const { data, error } = await client.from("projects").select("id, name, description, asana_gid").eq("archived", false).eq("active", true).order("name");
   if (error) throw error;
-  return data ?? [];
+  const projects = (data ?? []) as { id: string; name: string; description: string | null; asana_gid: string | null }[];
+  // open_task_count = tasks in the project that are not trashed and not done
+  // (todo + in_progress), so the report can reconcile against the source counts.
+  const counts = await Promise.all(
+    projects.map(async (p) => {
+      const { count, error: cErr } = await client
+        .from("tasks")
+        .select("id", { count: "exact", head: true })
+        .eq("project_id", p.id)
+        .eq("archived", false)
+        .neq("status", "done");
+      if (cErr) throw cErr;
+      return count ?? 0;
+    }),
+  );
+  return projects.map((p, i) => ({ ...p, open_task_count: counts[i] }));
 }
 
 export type ListTasksInput = {
@@ -331,6 +365,7 @@ export type CreateTaskInput = {
   priority?: Priority;
   status?: Status;
   due_date?: string;
+  estimated_minutes?: number;
   parent_task_id?: string;
 };
 
@@ -352,6 +387,7 @@ export async function createTask(input: CreateTaskInput) {
     priority: (input.priority ?? "medium") as Priority,
     status,
     due_date: assertDate(input.due_date, "due_date"),
+    estimated_minutes: assertEstimate(input.estimated_minutes),
     created_by: actor,
     completed_at: status === "done" ? new Date().toISOString() : null,
   };
@@ -370,6 +406,7 @@ export type UpdateTaskInput = {
   priority?: Priority;
   status?: Status;
   due_date?: string | null;
+  estimated_minutes?: number | null;
   parent_task_id?: string | null;
 };
 
@@ -385,6 +422,7 @@ export async function updateTask(input: UpdateTaskInput) {
   if (input.description !== undefined) patch.description = input.description || null;
   if (input.priority !== undefined) patch.priority = input.priority;
   if (input.due_date !== undefined) patch.due_date = input.due_date ? assertDate(input.due_date, "due_date") : null;
+  if (input.estimated_minutes !== undefined) patch.estimated_minutes = assertEstimate(input.estimated_minutes);
   if (input.project !== undefined) patch.project_id = input.project ? (await resolveProject(client, input.project)).id : null;
   if (input.assignee !== undefined) patch.assignee_id = input.assignee ? (await resolvePerson(client, input.assignee)).id : null;
   if (input.parent_task_id !== undefined) {

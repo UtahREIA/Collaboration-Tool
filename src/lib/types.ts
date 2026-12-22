@@ -44,6 +44,7 @@ export type Task = {
   priority: Priority;
   status: Status;
   due_date: string | null; // date (YYYY-MM-DD)
+  estimated_minutes: number | null;
   parent_task_id: string | null;
   created_by: string | null;
   created_at: string;

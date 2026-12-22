@@ -46,7 +46,7 @@ const baseHandler = createMcpHandler(
       "list_projects",
       {
         title: "List projects",
-        description: "List all active projects with their id, name, and description.",
+        description: "List all active projects with their id, name, description, and open_task_count (tasks that are not done and not trashed). Archived projects are excluded.",
         inputSchema: z.object({}),
       },
       async () => run(() => listProjects()),
@@ -67,7 +67,7 @@ const baseHandler = createMcpHandler(
       {
         title: "List tasks",
         description:
-          "List tasks with optional filters. Filter by project (name or id), assignee (name, email, or id), status, priority, a due-date range, a completed-date range, or a title search. Set exclude_archived_projects to leave out tasks that belong to an archived project (default false — they are included). Returns up to `limit` tasks (default 50, max 200), newest first; page past 200 with `offset`. Each task includes assignee and assignee_email, completed_by and completed_by_email (who marked it done — email is present for tasks completed in the app; older or imported completions may have the name only), and its asana_gid (if imported from Asana). Archived (trashed) tasks are always excluded.",
+          "List tasks with optional filters. Filter by project (name or id), assignee (name, email, or id), status, priority, a due-date range, a completed-date range, or a title search. Set exclude_archived_projects to leave out tasks that belong to an archived project (default false — they are included). Returns up to `limit` tasks (default 50, max 200), newest first; page past 200 with `offset`. Each task includes assignee and assignee_email, completed_by and completed_by_email (who marked it done — email is present for tasks completed in the app; older or imported completions may have the name only), estimated_minutes, recurring and recurrence_rule (the repeat cadence, if any), and its asana_gid (if imported from Asana). Archived (trashed) tasks are always excluded.",
         inputSchema: z.object({
           project: z.string().optional().describe("Project name or id"),
           assignee: z.string().optional().describe("Assignee name, email, or id"),
@@ -124,6 +124,7 @@ const baseHandler = createMcpHandler(
           priority: priorityEnum.optional().describe("Defaults to medium"),
           status: statusEnum.optional().describe("Defaults to todo"),
           due_date: z.string().optional().describe("Due date (YYYY-MM-DD)"),
+          estimated_minutes: z.number().int().min(0).optional().describe("Estimated time to complete, in minutes"),
           parent_task_id: z.string().optional().describe("Create this as a subtask of the given task id (UUID)"),
         }),
       },
@@ -145,6 +146,7 @@ const baseHandler = createMcpHandler(
           priority: priorityEnum.optional(),
           status: statusEnum.optional(),
           due_date: z.string().nullable().optional().describe("YYYY-MM-DD, or null to clear"),
+          estimated_minutes: z.number().int().min(0).nullable().optional().describe("Estimated minutes, or null to clear"),
           parent_task_id: z.string().nullable().optional().describe("Task id (UUID) to make this a subtask of, or null to detach"),
         }),
       },

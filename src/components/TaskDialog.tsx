@@ -117,6 +117,7 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId, 
       priority: f.get("priority") as Priority,
       status: f.get("status") as Status,
       due_date: String(f.get("due_date")) || null,
+      estimated_minutes: f.get("estimated_minutes") ? Number(f.get("estimated_minutes")) : null,
     };
     if (task) {
       run(() => updateTask(task.id, input));
@@ -198,6 +199,19 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId, 
         <label className="block text-sm font-medium">
           Due date
           <input type="date" name="due_date" defaultValue={task?.due_date ?? ""} className={field} />
+        </label>
+        <label className="block text-sm font-medium">
+          Estimated time (minutes)
+          <input
+            type="number"
+            name="estimated_minutes"
+            min={0}
+            step={5}
+            inputMode="numeric"
+            placeholder="e.g. 30"
+            defaultValue={task?.estimated_minutes ?? ""}
+            className={field}
+          />
         </label>
         <label className="block text-sm font-medium">
           Project
