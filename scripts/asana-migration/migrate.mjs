@@ -42,6 +42,13 @@ const CONCURRENCY = Math.max(1, Number(process.env.MIGRATE_CONCURRENCY || 8));
 // --skip-comments / --skip-attachments, so `--backfill --skip-attachments` is
 // comments-only. Resumable via its own checkpoint.
 const BACKFILL = args.includes("--backfill");
+// Gap-fill mode (#2/#3/#4): walk the already-migrated Blueprint tasks and fill
+// ONLY completed_at, completed_by, and priority from Asana, and only where
+// Blueprint has a gap (no completer / no completion date / still-default
+// medium priority). It never changes status, assignee, description, or an
+// existing value — so it is safe to run after the cutover without reverting any
+// work done in Blueprint. Resumable; honours --dry-run.
+const FIELDS_BACKFILL = args.includes("--backfill-fields");
 const envArg = args.find((a) => !a.startsWith("--"));
 
 // ---------- env loading (merge file into process.env without overriding) ----------
@@ -87,6 +94,9 @@ const saveCkpt = () => writeFileSync(CKPT, JSON.stringify(ckpt, null, 2));
 const report = {
   projects: 0, tasks: 0, subtasks: 0, comments: 0,
   attachments: 0, attachmentsSkipped: 0, bytes: 0,
+  withPriority: 0,          // tasks that got a non-default priority from Asana (#4)
+  withCompleter: 0,         // done tasks whose completer mapped to a member (#3)
+  completerUnmapped: {},    // "name <email>" -> count (completer wasn't a member)
   unassigned: {},           // "Asana name <email>" -> count
   unassignedTasks: [],      // {asana_gid, title, assignee_email, assignee_name} for later reassignment
   errors: [],
@@ -171,6 +181,47 @@ function mapAssignee(assignee) {
   return id || null;
 }
 
+// #3 Completer: who marked the task done in Asana (completed_by). Mapped to a
+// member by email exactly like the assignee; if the completer isn't a member
+// (or Asana returns no email) we leave it null rather than mis-crediting.
+function mapCompleter(task) {
+  if (!task.completed) return null;
+  const email = task.completed_by?.email?.toLowerCase();
+  if (!email) {
+    if (task.completed_by?.name) bump(report.completerUnmapped, `${task.completed_by.name} <no email>`);
+    return null;
+  }
+  const id = profileByEmail.get(email);
+  if (!id) bump(report.completerUnmapped, `${task.completed_by?.name || "?"} <${email}>`);
+  else report.withCompleter++;
+  return id || null;
+}
+
+// #4 Priority: Asana has no built-in priority, so teams model it as a
+// single-select custom field. We read the first custom field whose name looks
+// like "Priority" and map its selected option to high/medium/low. Vocabulary
+// varies (P0-P3, or High/Medium/Low, or Urgent/Normal), so both are handled.
+// When no such field is set (the Utah REIA workspace may not use one), this is
+// a safe no-op and the task keeps the default "medium".
+const PRIORITY_DEFAULT = "medium";
+function mapPriorityToken(raw) {
+  const v = (raw || "").trim().toLowerCase();
+  if (!v) return null;
+  if (/\bp0\b|\bp1\b|high|urgent|critical|highest/.test(v)) return "high";
+  if (/\bp2\b|medium|normal|moderate/.test(v)) return "medium";
+  if (/\bp3\b|\bp4\b|low|lowest/.test(v)) return "low";
+  return null;
+}
+function priorityFor(task) {
+  const fields = task.custom_fields || [];
+  const pf = fields.find((f) => /priorit/i.test(f?.name || ""));
+  if (!pf) return PRIORITY_DEFAULT;
+  const token = pf.enum_value?.name ?? pf.display_value ?? null;
+  const mapped = mapPriorityToken(token);
+  if (mapped) report.withPriority++;
+  return mapped || PRIORITY_DEFAULT;
+}
+
 // ---------- existing Blueprint projects (reuse, never duplicate) ----------
 const norm = (s) => (s || "").trim().toLowerCase();
 let projectByGid = new Map();   // asana_gid -> project uuid (already-linked projects)
@@ -253,13 +304,17 @@ async function upsertTask(task, projectUuid, parentUuid, projectArchived, sectio
     description: composeDescription(task, sectionName),
     assignee_id: assigneeId,
     project_id: projectUuid,
-    priority: "medium",
+    priority: priorityFor(task),
     status: task.completed ? "done" : "todo",
     due_date: task.due_on || (task.due_at ? task.due_at.slice(0, 10) : null),
     parent_task_id: parentUuid,
     created_by: davidId,
     created_at: task.created_at || undefined,
     completed_at: task.completed ? task.completed_at || null : null,
+    // #3: real completer, mapped to a member (null when unknown / not a member).
+    // The 0025 trigger keeps this explicit value (it only fills a null one from
+    // the auth session, and the import runs service-role with no session).
+    completed_by: mapCompleter(task),
     archived: !!projectArchived,
     asana_gid: task.gid,
   };
@@ -367,7 +422,7 @@ function sectionFor(task, projectGid) {
 }
 
 const TASK_FIELDS =
-  "name,notes,completed,completed_at,due_on,due_at,created_at,assignee.name,assignee.email,num_subtasks,memberships.project,memberships.section.name";
+  "name,notes,completed,completed_at,completed_by.name,completed_by.email,due_on,due_at,created_at,assignee.name,assignee.email,num_subtasks,memberships.project,memberships.section.name,custom_fields.name,custom_fields.resource_subtype,custom_fields.display_value,custom_fields.enum_value.name";
 
 async function processTask(task, projectUuid, parentUuid, projectGid, projectArchived, isSub) {
   const taskUuid = await upsertTask(task, projectUuid, parentUuid, projectArchived, sectionFor(task, projectGid));
@@ -499,10 +554,92 @@ async function backfillExtras() {
   console.log(`\nbackfill done: ${n} tasks processed, ${failed} failed`);
 }
 
+// Gap-fill completed_at / completed_by / priority onto existing tasks from
+// Asana, without reverting any Blueprint-side change. Keyed by asana_gid.
+async function backfillFields() {
+  // This mode reads current Blueprint values even in --dry-run, so it needs the
+  // service key regardless (unlike the Asana-only dry run).
+  if (!supa) die("backfill-fields needs SUPABASE_SERVICE_ROLE_KEY even for --dry-run (run: vercel env pull .env.local).");
+  // Load current values so we only fill gaps, never overwrite.
+  const all = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supa
+      .from("tasks")
+      .select("id, asana_gid, status, priority, completed_at, completed_by")
+      .not("asana_gid", "is", null)
+      .order("id")
+      .range(from, from + 999);
+    if (error) die(`load tasks: ${error.message}`);
+    all.push(...data);
+    if (data.length < 1000) break;
+  }
+  const CKPT_BF = "scripts/asana-migration/.backfill-fields.json";
+  const done = new Set(existsSync(CKPT_BF) ? JSON.parse(readFileSync(CKPT_BF, "utf8")).doneTaskIds || [] : []);
+  const saveBf = () => writeFileSync(CKPT_BF, JSON.stringify({ doneTaskIds: [...done] }, null, 2));
+  const todo = all.filter((t) => !done.has(t.id));
+  console.log(`backfill-fields: ${todo.length} tasks (of ${all.length}; ${done.size} done)  concurrency ${CONCURRENCY}${DRY_RUN ? "  (DRY RUN)" : ""}\n`);
+
+  let n = 0, changed = 0, failed = 0, idx = 0;
+  const worker = async () => {
+    while (idx < todo.length) {
+      const t = todo[idx++];
+      try {
+        const res = await asana(`/tasks/${t.asana_gid}`, { opt_fields: TASK_FIELDS });
+        const a = res.data;
+        const patch = {};
+        // #2 completion date: fill only when the task is done on both sides and
+        // Blueprint has no date yet (don't touch Blueprint-side completions).
+        if (t.status === "done" && a.completed && a.completed_at && !t.completed_at) patch.completed_at = a.completed_at;
+        // #3 completer: fill only when Blueprint has none (never overwrite an
+        // app-stamped completer).
+        if (t.status === "done" && !t.completed_by) {
+          const who = mapCompleter(a);
+          if (who) patch.completed_by = who;
+        }
+        // #4 priority: set only when Asana has an explicit high/low and Blueprint
+        // is still the default medium (so a Blueprint priority edit is kept).
+        const pr = priorityFor(a);
+        if (pr !== "medium" && t.priority === "medium") patch.priority = pr;
+
+        if (Object.keys(patch).length > 0) {
+          changed++;
+          if (!DRY_RUN) {
+            const { error } = await supa.from("tasks").update(patch).eq("id", t.id);
+            if (error) throw new Error(error.message);
+          }
+        }
+        done.add(t.id);
+      } catch (e) {
+        failed++;
+        report.errors.push(`backfill-fields ${t.asana_gid}: ${e.message}`);
+        console.log(`   !! task ${t.asana_gid} failed (continuing): ${String(e.message).slice(0, 80)}`);
+      }
+      if (++n % 100 === 0) { console.log(`   ...${n}/${todo.length}  (${changed} would change)`); if (!DRY_RUN) saveBf(); }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, todo.length) }, worker));
+  if (!DRY_RUN) saveBf();
+  console.log(`\nbackfill-fields done: ${n} tasks, ${changed} ${DRY_RUN ? "would change" : "changed"}, ${failed} failed`);
+  console.log(`  priority set: ${report.withPriority}   completer mapped: ${report.withCompleter}`);
+  const cu = Object.entries(report.completerUnmapped).sort((a, b) => b[1] - a[1]);
+  if (cu.length) { console.log(`  completer not a member:`); for (const [who, c] of cu) console.log(`    ${c}  ${who}`); }
+}
+
 async function main() {
   console.log(`\nAsana -> Task Manager migration  ${DRY_RUN ? "(DRY RUN: no writes)" : "(LIVE)"}`);
   if (!BACKFILL && (SKIP_COMMENTS || SKIP_ATTACHMENTS)) console.log(`fast pass: skipping ${[SKIP_COMMENTS && "comments", SKIP_ATTACHMENTS && "attachments"].filter(Boolean).join(" + ")} (backfill later)`);
   await loadProfiles();
+
+  if (FIELDS_BACKFILL) {
+    console.log(`FIELDS BACKFILL mode (#2 completed_at, #3 completed_by, #4 priority) — gap-fill only, never reverts.\n`);
+    await backfillFields();
+    if (report.errors.length) {
+      console.log(`\nERRORS (${report.errors.length}):`);
+      for (const e of report.errors.slice(0, 50)) console.log("  - " + e);
+    }
+    console.log("\nDone. Re-run anytime to resume (idempotent).");
+    return;
+  }
 
   if (BACKFILL) {
     console.log(`BACKFILL mode: comments/attachments onto existing tasks  (timeout ${REQUEST_TIMEOUT_MS}ms)`);
@@ -551,6 +688,13 @@ async function main() {
   console.log(`Comments:            ${report.comments}`);
   console.log(`Attachments copied:  ${report.attachments}  (${(report.bytes / 1048576).toFixed(1)} MB)`);
   console.log(`Attachments noted:   ${report.attachmentsSkipped}  (external or >25MB)`);
+  console.log(`Priority set (#4):   ${report.withPriority}  (tasks with an Asana Priority field; 0 = workspace has none)`);
+  console.log(`Completer set (#3):  ${report.withCompleter}  (done tasks credited to a member)`);
+  const cu = Object.entries(report.completerUnmapped).sort((a, b) => b[1] - a[1]);
+  if (cu.length) {
+    console.log(`\nCOMPLETER NOT A MEMBER (left blank, not mis-credited):`);
+    for (const [who, count] of cu) console.log(`  ${count.toString().padStart(5)}  ${who}`);
+  }
   const un = Object.entries(report.unassigned).sort((a, b) => b[1] - a[1]);
   console.log(`\nUNASSIGNED (no matching member; left unassigned in the Task Manager):`);
   if (un.length === 0) console.log("  (none)");
