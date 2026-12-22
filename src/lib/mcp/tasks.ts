@@ -118,6 +118,7 @@ type TaskRow = {
   created_by: string | null;
   created_at: string;
   completed_at: string | null;
+  completed_by: string | null;
   asana_gid: string | null;
 };
 
@@ -128,20 +129,24 @@ type TaskView = {
   priority: Priority;
   due_date: string | null;
   assignee: string | null;
+  assignee_email: string | null;
   project: string | null;
   description: string | null;
   parent_task_id: string | null;
   created_at: string;
   completed_at: string | null;
   completed_by: string | null;
+  completed_by_email: string | null;
   asana_gid: string | null;
 };
 
-// Who last moved each done task to "done", from the append-only task_activity log.
-// Web completions carry the actor; connector/system completions have no auth user,
-// so their actor_id is null and completed_by comes back null.
+// Fallback for rows completed before the tasks.completed_by column existed:
+// who last moved each done task to "done", from the append-only task_activity
+// log. Web completions carry the actor; connector/system completions have no
+// auth user, so their actor_id is null and completed_by comes back null. Only
+// consulted for done tasks whose completed_by column is still null.
 async function completedByMap(client: Client, rows: TaskRow[]): Promise<Map<string, string | null>> {
-  const doneIds = rows.filter((t) => t.status === "done").map((t) => t.id);
+  const doneIds = rows.filter((t) => t.status === "done" && !t.completed_by).map((t) => t.id);
   const out = new Map<string, string | null>();
   if (doneIds.length === 0) return out;
   const { data, error } = await client
@@ -168,7 +173,7 @@ async function completedByMap(client: Client, rows: TaskRow[]): Promise<Map<stri
 }
 
 async function hydrate(client: Client, rows: TaskRow[]): Promise<TaskView[]> {
-  const personIds = [...new Set(rows.flatMap((t) => [t.assignee_id].filter(Boolean) as string[]))];
+  const personIds = [...new Set(rows.flatMap((t) => [t.assignee_id, t.completed_by].filter(Boolean) as string[]))];
   const projectIds = [...new Set(rows.map((t) => t.project_id).filter(Boolean) as string[])];
   const [peopleRes, projectsRes, completedBy] = await Promise.all([
     personIds.length ? client.from("people").select("id, full_name, email").in("id", personIds) : Promise.resolve({ data: [], error: null }),
@@ -177,23 +182,32 @@ async function hydrate(client: Client, rows: TaskRow[]): Promise<TaskView[]> {
   ]);
   if (peopleRes.error) throw peopleRes.error;
   if (projectsRes.error) throw projectsRes.error;
-  const personName = new Map((peopleRes.data as PersonRow[] | null ?? []).map((p) => [p.id, p.full_name || p.email]));
+  const people = (peopleRes.data as PersonRow[] | null) ?? [];
+  const personName = new Map(people.map((p) => [p.id, p.full_name || p.email]));
+  const personEmail = new Map(people.map((p) => [p.id, p.email]));
   const projectName = new Map((projectsRes.data as { id: string; name: string }[] | null ?? []).map((p) => [p.id, p.name]));
-  return rows.map((t) => ({
-    id: t.id,
-    title: t.title,
-    status: t.status,
-    priority: t.priority,
-    due_date: t.due_date,
-    assignee: t.assignee_id ? personName.get(t.assignee_id) ?? "Unknown" : null,
-    project: t.project_id ? projectName.get(t.project_id) ?? "Unknown" : null,
-    description: t.description,
-    parent_task_id: t.parent_task_id,
-    created_at: t.created_at,
-    completed_at: t.completed_at,
-    completed_by: t.status === "done" ? completedBy.get(t.id) ?? null : null,
-    asana_gid: t.asana_gid,
-  }));
+  return rows.map((t) => {
+    // Prefer the stamped column; fall back to the activity log for rows completed
+    // before the column existed (name only — the log has no email).
+    const byColumn = t.status === "done" && t.completed_by ? t.completed_by : null;
+    return {
+      id: t.id,
+      title: t.title,
+      status: t.status,
+      priority: t.priority,
+      due_date: t.due_date,
+      assignee: t.assignee_id ? personName.get(t.assignee_id) ?? "Unknown" : null,
+      assignee_email: t.assignee_id ? personEmail.get(t.assignee_id) ?? null : null,
+      project: t.project_id ? projectName.get(t.project_id) ?? "Unknown" : null,
+      description: t.description,
+      parent_task_id: t.parent_task_id,
+      created_at: t.created_at,
+      completed_at: t.completed_at,
+      completed_by: byColumn ? personName.get(byColumn) ?? "Unknown" : (t.status === "done" ? completedBy.get(t.id) ?? null : null),
+      completed_by_email: byColumn ? personEmail.get(byColumn) ?? null : null,
+      asana_gid: t.asana_gid,
+    };
+  });
 }
 
 // ---- Tool implementations -------------------------------------------------

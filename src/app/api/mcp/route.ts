@@ -67,7 +67,7 @@ const baseHandler = createMcpHandler(
       {
         title: "List tasks",
         description:
-          "List tasks with optional filters. Filter by project (name or id), assignee (name, email, or id), status, priority, a due-date range, a completed-date range, or a title search. Returns up to `limit` tasks (default 50, max 200), newest first; page past 200 with `offset`. Each task includes its asana_gid (if imported from Asana) and completed_by (who marked it done, when recorded). Archived tasks are excluded.",
+          "List tasks with optional filters. Filter by project (name or id), assignee (name, email, or id), status, priority, a due-date range, a completed-date range, or a title search. Returns up to `limit` tasks (default 50, max 200), newest first; page past 200 with `offset`. Each task includes assignee and assignee_email, completed_by and completed_by_email (who marked it done — email is present for tasks completed in the app; older or imported completions may have the name only), and its asana_gid (if imported from Asana). Archived tasks are excluded.",
         inputSchema: z.object({
           project: z.string().optional().describe("Project name or id"),
           assignee: z.string().optional().describe("Assignee name, email, or id"),
