@@ -70,6 +70,29 @@ Remove-Item .env.local   # removes the local copy of the service-role key
 
 ---
 
+## Backfilling priority / completer / completion dates onto existing tasks (#2/#3/#4)
+
+The cutover is done and the team now works in Blueprint, so a **full re-run would
+revert Blueprint-side edits** (a task completed in Blueprint but still open in Asana
+would go back to "todo"). Don't do that. Instead use the **gap-fill** mode, which only
+fills Blueprint gaps and never overwrites an existing value or changes status/assignee:
+
+```powershell
+# dry run first — counts what would change, writes nothing
+node scripts/asana-migration/migrate.mjs --backfill-fields --dry-run
+# then, once the counts look right
+node scripts/asana-migration/migrate.mjs --backfill-fields
+```
+
+It sets, per task matched by `asana_gid`:
+- **completed_at** (#2) — only when the task is done on both sides and Blueprint has no date yet.
+- **completed_by** (#3) — only when Blueprint has no completer; mapped to a member by email
+  (left blank if the completer isn't a member).
+
+(#4 priority is not here — Asana has no priority data to map.)
+
+Resumable via `.backfill-fields.json`. **Gated:** run only once Angela confirms (item #18).
+
 ## What happens to assignees
 
 Mapped to Task Manager members by email: Angela, Chris, David, Kingsley, Nanfuka, Collins,
@@ -85,8 +108,16 @@ Harmonie's tasks can be reassigned precisely the moment she accepts her invite.
   "*Originally by [name] on [date]*" noted inline.
 - **Attachments** over 25 MB, or external links (Dropbox/Drive), aren't uploaded as files —
   they're recorded as a comment on the task with the link so nothing is lost.
-- **Priority / custom fields / dependencies / followers / likes** have no column here and
-  are dropped. **Sections** are preserved as a `[Section: …]` prefix in the description.
+- **Priority** is NOT imported — Utah REIA's Asana holds no priority data anywhere
+  (confirmed by David, 2026-12-22), so there is nothing to map. Tasks keep the default
+  **medium**; priority is set in Blueprint going forward. **Dependencies / followers /
+  likes** and custom fields have no column here and are dropped. **Sections** are
+  preserved as a `[Section: …]` prefix in the description (the app now has first-class
+  sections too; converting those prefixes is a separate follow-up).
+- **Completer** (who marked a task done in Asana) is mapped to a member by email and
+  stored on the task. If the completer isn't a member, it's left blank rather than
+  mis-credited (the dry-run lists these under "completer not a member").
+- **Completion dates** use Asana's real `completed_at`, not the import time.
 - A task that lives in **multiple** Asana projects lands in the last one processed (the
   Task Manager has one project per task).
 - `created_by` / project owner are set to **David** as the importer.
