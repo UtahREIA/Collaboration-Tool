@@ -67,7 +67,7 @@ const baseHandler = createMcpHandler(
       {
         title: "List tasks",
         description:
-          "List tasks with optional filters. Filter by project (name or id), assignee (name, email, or id), status, priority, a due-date range, a completed-date range, or a title search. Returns up to `limit` tasks (default 50, max 200), newest first; page past 200 with `offset`. Each task includes assignee and assignee_email, completed_by and completed_by_email (who marked it done — email is present for tasks completed in the app; older or imported completions may have the name only), and its asana_gid (if imported from Asana). Archived tasks are excluded.",
+          "List tasks with optional filters. Filter by project (name or id), assignee (name, email, or id), status, priority, a due-date range, a completed-date range, or a title search. Set exclude_archived_projects to leave out tasks that belong to an archived project (default false — they are included). Returns up to `limit` tasks (default 50, max 200), newest first; page past 200 with `offset`. Each task includes assignee and assignee_email, completed_by and completed_by_email (who marked it done — email is present for tasks completed in the app; older or imported completions may have the name only), and its asana_gid (if imported from Asana). Archived (trashed) tasks are always excluded.",
         inputSchema: z.object({
           project: z.string().optional().describe("Project name or id"),
           assignee: z.string().optional().describe("Assignee name, email, or id"),
@@ -77,6 +77,7 @@ const baseHandler = createMcpHandler(
           due_after: z.string().optional().describe("Only tasks due on or after this date (YYYY-MM-DD)"),
           completed_after: z.string().optional().describe("Only tasks completed on or after this date (YYYY-MM-DD)"),
           completed_before: z.string().optional().describe("Only tasks completed on or before this date (YYYY-MM-DD)"),
+          exclude_archived_projects: z.boolean().optional().describe("Leave out tasks that belong to an archived project (default false)"),
           query: z.string().optional().describe("Case-insensitive match on the task title"),
           limit: z.number().int().min(1).max(200).optional(),
           offset: z.number().int().min(0).optional().describe("Skip this many results, to page past the 200 cap"),

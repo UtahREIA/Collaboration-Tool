@@ -236,6 +236,7 @@ export type ListTasksInput = {
   due_after?: string;
   completed_after?: string;
   completed_before?: string;
+  exclude_archived_projects?: boolean;
   query?: string;
   limit?: number;
   offset?: number;
@@ -259,6 +260,14 @@ export async function listTasks(input: ListTasksInput) {
   // completed_at is a timestamp; widen each date bound to cover the whole UTC day.
   if (completedAfter) q = q.gte("completed_at", `${completedAfter}T00:00:00.000Z`);
   if (completedBefore) q = q.lte("completed_at", `${completedBefore}T23:59:59.999Z`);
+  // Opt-in: drop tasks that belong to an archived (inactive) project. Tasks with
+  // no project are kept (the OR covers null, which a bare NOT IN would exclude).
+  if (input.exclude_archived_projects) {
+    const { data: inactive, error: pErr } = await client.from("projects").select("id").eq("active", false);
+    if (pErr) throw pErr;
+    const ids = (inactive ?? []).map((p) => p.id as string);
+    if (ids.length) q = q.or(`project_id.is.null,project_id.not.in.(${ids.join(",")})`);
+  }
   if (input.query) q = q.ilike("title", `%${input.query}%`);
   q = q.order("created_at", { ascending: false }).range(offset, offset + limit - 1);
   const { data, error } = await q;
