@@ -30,6 +30,7 @@ export type Project = {
   owner_id: string | null;
   archived: boolean;
   archived_at: string | null;
+  active: boolean;
   created_at: string;
   pinned: boolean;
 };

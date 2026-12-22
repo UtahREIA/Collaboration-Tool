@@ -42,6 +42,20 @@ export async function togglePin(id: string, pinned: boolean): Promise<ActionResu
   return { ok: true };
 }
 
+// Archive (deactivate) or unarchive a project. Distinct from trash/delete:
+// archiving keeps the project and its tasks forever, just hides it from the
+// active lists and the connector's list_projects. Admin-or-owner only
+// (enforced by the set_project_active RPC).
+export async function setProjectActive(id: string, active: boolean): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_project_active", { p_id: id, p_active: active });
+  if (error) return { error: "Only an admin or the project owner can archive a project." };
+  revalidatePath("/projects");
+  revalidatePath(`/projects/${id}`);
+  revalidatePath("/", "layout"); // refresh the sidebar for everyone
+  return { ok: true };
+}
+
 export async function trashProject(id: string): Promise<ActionResult> {
   return rpcProject("trash_project", id);
 }

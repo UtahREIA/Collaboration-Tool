@@ -221,7 +221,8 @@ export async function listPeople() {
 
 export async function listProjects() {
   const client = sb();
-  const { data, error } = await client.from("projects").select("id, name, description, asana_gid").eq("archived", false).order("name");
+  // Exclude both trashed (archived) and archived/inactive (active=false) projects.
+  const { data, error } = await client.from("projects").select("id, name, description, asana_gid").eq("archived", false).eq("active", true).order("name");
   if (error) throw error;
   return data ?? [];
 }
