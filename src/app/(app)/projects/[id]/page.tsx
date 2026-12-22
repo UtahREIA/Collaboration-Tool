@@ -9,13 +9,14 @@ import { STATUS_OPTIONS } from "@/lib/status";
 import ProjectDangerZone from "@/components/ProjectDangerZone";
 import ProjectStarPin from "@/components/ProjectStarPin";
 import ArchiveProjectButton from "@/components/ArchiveProjectButton";
+import SectionsManager from "@/components/SectionsManager";
 import TaskRow from "@/components/TaskRow";
 import ViewToggle from "@/components/ViewToggle";
 import ListFilter from "@/components/ListFilter";
 import SortMenu from "@/components/SortMenu";
 import { applyListView, parseListParams } from "@/lib/listView";
 import { loadLabelsByTask } from "@/lib/taskLabels";
-import type { Project, Task } from "@/lib/types";
+import type { Project, Section, Task } from "@/lib/types";
 
 export default async function ProjectPage({
   params,
@@ -27,7 +28,7 @@ export default async function ProjectPage({
   const { id } = await params;
   const sp = await searchParams;
   const view = sp.view === "board" ? "board" : "list";
-  const group = sp.group === "assignee" ? "assignee" : "status";
+  const group = sp.group === "assignee" ? "assignee" : sp.group === "section" ? "section" : "status";
 
   const supabase = await createClient();
   const profile = await currentProfile(supabase);
@@ -58,6 +59,12 @@ export default async function ProjectPage({
     (peopleRes.data ?? []).map((p) => [p.id, { name: p.full_name || p.email, avatar_url: p.avatar_url }]),
   );
   const labelsByTask = await loadLabelsByTask(supabase, tasks.map((t) => t.id));
+  const { data: sectionRows } = await supabase
+    .from("sections")
+    .select("id, project_id, name, position, created_at")
+    .eq("project_id", id)
+    .order("position");
+  const sections = (sectionRows ?? []) as Section[];
   const canDelete = profile.role === "admin" || (project as Project).owner_id === profile.id;
   const basePath =`/projects/${(project as Project).id}`;
   // Stars are team-wide now: starred = any star row exists for this project.
@@ -91,6 +98,15 @@ export default async function ProjectPage({
         .sort((a, b) => a.label.localeCompare(b.label));
       const unassigned = viewTasks.filter((t) => !t.assignee_id);
       if (unassigned.length > 0) columns.push({ key: "unassigned", label: "Unassigned", tasks: unassigned });
+    } else if (group === "section") {
+      // One column per section in saved order, then a "No section" column last.
+      columns = sections.map((s) => ({
+        key: s.id,
+        label: s.name,
+        tasks: viewTasks.filter((t) => t.section_id === s.id),
+      }));
+      const none = viewTasks.filter((t) => !t.section_id);
+      if (none.length > 0 || sections.length === 0) columns.push({ key: "none", label: "No section", tasks: none });
     } else {
       columns = STATUS_OPTIONS.map((o) => ({ key: o.value, label: o.label, tasks: viewTasks.filter((t) => t.status === o.value) }));
     }
@@ -123,6 +139,7 @@ export default async function ProjectPage({
         </div>
       </div>
       <AddProjectTask projectId={id} assigneeId={profile.id} />
+      {canDelete && <SectionsManager projectId={id} sections={sections} />}
       {view === "board" ? (
         <>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -152,12 +169,34 @@ export default async function ProjectPage({
             <p className="mt-6 text-stone-600 dark:text-stone-300">
               {tasks.length === 0 ? "No tasks in this project yet." : "No tasks match these filters."}
             </p>
-          ) : (
+          ) : sections.length === 0 ? (
             <ul className="card mt-6 divide-y divide-stone-200 dark:divide-stone-700 px-4">
               {floatStarred(viewTasks).map((t) => (
                 <TaskRow key={t.id} task={t} assignees={assignees} labels={labelsByTask[t.id]} starred={starredIds.has(t.id)} />
               ))}
             </ul>
+          ) : (
+            // The project has sections: organize the list under section headings
+            // (saved order, then "No section"). Empty groups are omitted.
+            <div className="mt-6 space-y-6">
+              {[
+                ...sections.map((s) => ({ key: s.id, label: s.name, items: viewTasks.filter((t) => t.section_id === s.id) })),
+                { key: "none", label: "No section", items: viewTasks.filter((t) => !t.section_id) },
+              ]
+                .filter((g) => g.items.length > 0)
+                .map((g) => (
+                  <section key={g.key}>
+                    <h2 className="mb-2 text-sm font-semibold text-stone-600 dark:text-stone-300">
+                      {g.label} <span className="font-normal text-stone-400">({g.items.length})</span>
+                    </h2>
+                    <ul className="card divide-y divide-stone-200 dark:divide-stone-700 px-4">
+                      {floatStarred(g.items).map((t) => (
+                        <TaskRow key={t.id} task={t} assignees={assignees} labels={labelsByTask[t.id]} starred={starredIds.has(t.id)} />
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+            </div>
           )}
         </>
       )}

@@ -45,12 +45,21 @@ export type Task = {
   status: Status;
   due_date: string | null; // date (YYYY-MM-DD)
   estimated_minutes: number | null;
+  section_id: string | null;
   parent_task_id: string | null;
   created_by: string | null;
   created_at: string;
   completed_at: string | null;
   archived: boolean;
   archived_at: string | null;
+};
+
+export type Section = {
+  id: string;
+  project_id: string;
+  name: string;
+  position: number;
+  created_at: string;
 };
 
 export type TaskComment = {

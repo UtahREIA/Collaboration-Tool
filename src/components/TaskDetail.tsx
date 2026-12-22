@@ -137,6 +137,18 @@ export default async function TaskDetail({ id, inModal }: { id: string; inModal?
     return data ?? null;
   }
 
+  // The task's project's sections, so the dialog can offer a Section select.
+  async function loadSections(): Promise<{ id: string; name: string }[]> {
+    if (!projectId) return [];
+    const { data, error } = await supabase
+      .from("sections")
+      .select("id, name")
+      .eq("project_id", projectId)
+      .order("position");
+    if (error) throw error;
+    return (data ?? []) as { id: string; name: string }[];
+  }
+
   async function loadLabels() {
     const [allRes, selRes] = await Promise.all([
       supabase.from("labels").select("id, name, color").order("name"),
@@ -152,7 +164,7 @@ export default async function TaskDetail({ id, inModal }: { id: string; inModal?
 
   // Everything below depends only on the task row / profile already loaded,
   // so run it all concurrently instead of one query at a time.
-  const [pickers, comments, subtasks, deps, candidates, activity, attachments, rec, labels] = await Promise.all([
+  const [pickers, comments, subtasks, deps, candidates, activity, attachments, rec, labels, sections] = await Promise.all([
     loadPickers(supabase, task),
     loadComments(),
     loadSubtasks(),
@@ -162,16 +174,18 @@ export default async function TaskDetail({ id, inModal }: { id: string; inModal?
     loadAttachments(),
     loadRecurrence(),
     loadLabels(),
+    loadSections(),
   ]);
 
   const { people, projects } = pickers;
+  const sectionsByProject = projectId ? { [projectId]: sections } : {};
   const { blockedBy, blocking } = deps;
   const { allLabels, selectedLabelIds } = labels;
   const canDelete = profile.role === "admin" || task.created_by === profile.id;
 
   return (
     <>
-      <TaskDialog task={task} people={people} projects={projects} defaultAssigneeId={profile.id} canDelete={canDelete} inModal={inModal} />
+      <TaskDialog task={task} people={people} projects={projects} defaultAssigneeId={profile.id} canDelete={canDelete} sectionsByProject={sectionsByProject} inModal={inModal} />
       <Subtasks parentId={id} parentProjectId={task.project_id} subtasks={subtasks} />
       <TaskDependencies taskId={id} taskStatus={task.status} blockedBy={blockedBy} blocking={blocking} candidates={candidates} />
       <LabelEditor taskId={id} allLabels={allLabels} selectedIds={selectedLabelIds} />

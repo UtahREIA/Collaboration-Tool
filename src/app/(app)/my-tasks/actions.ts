@@ -20,6 +20,7 @@ export type TaskInput = {
   status?: Status;
   due_date?: string | null;
   estimated_minutes?: number | null;
+  section_id?: string | null;
   parent_task_id?: string | null;
 };
 // created_by is deliberately absent: it is set on insert only and is immutable afterwards.
@@ -69,6 +70,7 @@ export async function createTask(input: TaskInput, extras?: CreateExtras): Promi
       completed_at: status === "done" ? new Date().toISOString() : null,
       due_date: input.due_date || null,
       estimated_minutes: input.estimated_minutes ?? null,
+      section_id: input.section_id ?? null,
       created_by: profile.id,
       parent_task_id: input.parent_task_id ?? null,
     })
@@ -124,6 +126,7 @@ export async function updateTask(id: string, patch: TaskPatch): Promise<ActionRe
   if (patch.priority !== undefined) next.priority = patch.priority;
   if (patch.due_date !== undefined) next.due_date = patch.due_date || null;
   if (patch.estimated_minutes !== undefined) next.estimated_minutes = patch.estimated_minutes;
+  if (patch.section_id !== undefined) next.section_id = patch.section_id;
   if (patch.status !== undefined) {
     next.status = patch.status;
     if (patch.status !== "done") {
