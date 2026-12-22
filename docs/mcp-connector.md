@@ -49,7 +49,7 @@ Prompt Claude naturally, e.g.:
 
 - "List my open tasks in the Weekly Tasks project."
 - "Create a high-priority task 'Call the title company' in Analytics Dashboard, due 2026-12-20, assigned to David."
-- "Mark the 'UTM Tracking' task done and add a comment that it shipped."
+- "Mark my 'UTM Tracking' task done and add a comment that it shipped." (only your own tasks)
 - "What's overdue this week?"
 
 ## Tools exposed
@@ -62,11 +62,16 @@ comments + subtasks).
 Write: `create_task`, `update_task` (both take **`parent_task_id`** to create or
 re-parent a subtask), `complete_task`, `add_comment`.
 
+Completions are always credited to a **real team member**. Through the connector
+you can only mark **your own** task done: `complete_task` (and `update_task` /
+`create_task` with status `done`) take a **`completed_by`** person, which must be
+the task's **assignee** — completing someone else's task is rejected. In the web
+app, the signed-in user is recorded. Reopening a task (status back to
+`todo`/`in_progress`) is always allowed and clears the completer.
+
 Every task returned also carries **`asana_gid`** (its original Asana id, if it was
-imported) and **`completed_by`** (who marked it done — the web app records the
-signed-in user; connector completions are credited to the connector's actor
-profile (`MCP_ACTOR_PROFILE_ID`). Still blank for completions made by other
-automation that has no actor).
+imported) and **`completed_by`** (the team member who marked it done; may be blank
+for older or imported completions until backfilled).
 
 `project` and `assignee` accept a name, email, or id — the server resolves them,
 and asks you to disambiguate if a name matches more than one. `parent_task_id` is
