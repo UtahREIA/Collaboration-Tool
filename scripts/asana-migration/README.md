@@ -85,11 +85,11 @@ node scripts/asana-migration/migrate.mjs --backfill-fields
 ```
 
 It sets, per task matched by `asana_gid`:
-- **completed_at** — only when the task is done on both sides and Blueprint has no date yet.
-- **completed_by** — only when Blueprint has no completer; mapped to a member by email
+- **completed_at** (#2) — only when the task is done on both sides and Blueprint has no date yet.
+- **completed_by** (#3) — only when Blueprint has no completer; mapped to a member by email
   (left blank if the completer isn't a member).
-- **priority** — only when Asana has an explicit High/Low (or P1/P3) and Blueprint is still
-  the default medium.
+
+(#4 priority is not here — Asana has no priority data to map.)
 
 Resumable via `.backfill-fields.json`. **Gated:** run only once Angela confirms (item #18).
 
@@ -108,13 +108,12 @@ Harmonie's tasks can be reassigned precisely the moment she accepts her invite.
   "*Originally by [name] on [date]*" noted inline.
 - **Attachments** over 25 MB, or external links (Dropbox/Drive), aren't uploaded as files —
   they're recorded as a comment on the task with the link so nothing is lost.
-- **Priority** is imported when the Asana task has a single-select custom field named
-  "Priority" (options like P1/P2/P3 or High/Medium/Low map to high/medium/low). If the
-  workspace has no such field the task keeps the default **medium** — the dry-run's
-  "Priority set" count is 0 in that case. **Dependencies / followers / likes** and other
-  custom fields have no column here and are dropped. **Sections** are preserved as a
-  `[Section: …]` prefix in the description (the app now has first-class sections too;
-  converting those prefixes is a separate follow-up).
+- **Priority** is NOT imported — Utah REIA's Asana holds no priority data anywhere
+  (confirmed by David, 2026-12-22), so there is nothing to map. Tasks keep the default
+  **medium**; priority is set in Blueprint going forward. **Dependencies / followers /
+  likes** and custom fields have no column here and are dropped. **Sections** are
+  preserved as a `[Section: …]` prefix in the description (the app now has first-class
+  sections too; converting those prefixes is a separate follow-up).
 - **Completer** (who marked a task done in Asana) is mapped to a member by email and
   stored on the task. If the completer isn't a member, it's left blank rather than
   mis-credited (the dry-run lists these under "completer not a member").
