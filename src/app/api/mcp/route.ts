@@ -116,7 +116,7 @@ const baseHandler = createMcpHandler(
       {
         title: "Create task",
         description:
-          "Create a new task. Only `title` is required. `project` and `assignee` accept a name, email, or id and are resolved automatically. Pass `parent_task_id` to create it as a subtask of another task.",
+          "Create a new task. Only `title` is required. `project` and `assignee` accept a name, email, or id and are resolved automatically. Pass `parent_task_id` to create it as a subtask of another task. Creating a task already `done` is allowed only for your own task: set `assignee` to yourself and pass `completed_by` as yourself.",
         inputSchema: z.object({
           title: z.string().min(1),
           description: z.string().optional(),
@@ -127,6 +127,10 @@ const baseHandler = createMcpHandler(
           due_date: z.string().optional().describe("Due date (YYYY-MM-DD)"),
           estimated_minutes: z.number().int().min(0).optional().describe("Estimated time to complete, in minutes"),
           parent_task_id: z.string().optional().describe("Create this as a subtask of the given task id (UUID)"),
+          completed_by: z
+            .string()
+            .optional()
+            .describe("Required only when status is 'done': the person completing it (name, email, or id). Must be the task's assignee — you can only create a done task that is your own."),
         }),
       },
       async (args) => run(() => createTask(args)),
@@ -137,7 +141,7 @@ const baseHandler = createMcpHandler(
       {
         title: "Update task",
         description:
-          "Update fields on an existing task. Pass `task_id` plus only the fields to change. Pass null for project, assignee, due_date, or parent_task_id to clear them.",
+          "Update fields on an existing task. Pass `task_id` plus only the fields to change. Pass null for project, assignee, due_date, or parent_task_id to clear them. Setting `status` to 'done' is allowed only for your own task: pass `completed_by` as yourself, and it must be the task's assignee. Reopening (status back to 'todo'/'in_progress') is always allowed and clears the completer.",
         inputSchema: z.object({
           task_id: z.string().describe("The task's id (UUID)"),
           title: z.string().optional(),
@@ -149,6 +153,10 @@ const baseHandler = createMcpHandler(
           due_date: z.string().nullable().optional().describe("YYYY-MM-DD, or null to clear"),
           estimated_minutes: z.number().int().min(0).nullable().optional().describe("Estimated minutes, or null to clear"),
           parent_task_id: z.string().nullable().optional().describe("Task id (UUID) to make this a subtask of, or null to detach"),
+          completed_by: z
+            .string()
+            .optional()
+            .describe("Required when setting status to 'done': the person completing it (name, email, or id). Must be the task's assignee — you can only complete your own task."),
         }),
       },
       async (args) => run(() => updateTask(args)),
@@ -158,10 +166,14 @@ const baseHandler = createMcpHandler(
       "complete_task",
       {
         title: "Complete task",
-        description: "Mark a task as done.",
-        inputSchema: z.object({ task_id: z.string().describe("The task's id (UUID)") }),
+        description:
+          "Mark a task as done. You can only complete your own task: pass `completed_by` as the person completing it, which must be the task's assignee. Completing someone else's task is not allowed through the connector — it is done in the app.",
+        inputSchema: z.object({
+          task_id: z.string().describe("The task's id (UUID)"),
+          completed_by: z.string().describe("The person completing it (name, email, or id). Must be the task's assignee."),
+        }),
       },
-      async ({ task_id }) => run(() => completeTask(task_id)),
+      async ({ task_id, completed_by }) => run(() => completeTask(task_id, completed_by)),
     );
 
     server.registerTool(

@@ -402,7 +402,36 @@ export type CreateTaskInput = {
   due_date?: string;
   estimated_minutes?: number;
   parent_task_id?: string;
+  completed_by?: string;
 };
+
+// Connector completions are credited to a real person, and you may only complete
+// a task assigned to you. The caller names who is completing it (completed_by);
+// it must be the task's assignee. The shared connector has no auth.uid(), so this
+// is enforced here rather than by the DB trigger.
+async function resolveCompleter(
+  client: SupabaseClient,
+  assigneeId: string | null,
+  completedBy: string | undefined,
+): Promise<string> {
+  if (!completedBy) {
+    throw new ToolError(
+      "To mark a task done, pass completed_by (the person completing it). Through the connector you can only complete a task assigned to you.",
+    );
+  }
+  const person = await resolvePerson(client, completedBy);
+  if (!assigneeId) {
+    throw new ToolError(
+      "This task has no assignee, so it can't be completed through the connector. Assign it to yourself first, or complete it in the app.",
+    );
+  }
+  if (assigneeId !== person.id) {
+    throw new ToolError(
+      "You can only mark your own tasks done through the connector. This task is assigned to someone else — ask them to complete it, or do it in the app.",
+    );
+  }
+  return person.id;
+}
 
 export async function createTask(input: CreateTaskInput) {
   const title = (input.title ?? "").trim();
@@ -413,6 +442,9 @@ export async function createTask(input: CreateTaskInput) {
   const assigneeId = input.assignee ? (await resolvePerson(client, input.assignee)).id : null;
   const parentId = input.parent_task_id ? await resolveParentTask(client, input.parent_task_id) : null;
   const status: Status = input.status ?? "todo";
+  // A task created already-done must belong to the person completing it, and is
+  // credited to them (not the shared connector actor).
+  const completedById = status === "done" ? await resolveCompleter(client, assigneeId, input.completed_by) : null;
   const row = {
     title,
     description: input.description || null,
@@ -425,9 +457,7 @@ export async function createTask(input: CreateTaskInput) {
     estimated_minutes: assertEstimate(input.estimated_minutes),
     created_by: actor,
     completed_at: status === "done" ? new Date().toISOString() : null,
-    // Service-role writes have no auth.uid(), so the DB trigger can't infer the
-    // completer. Stamp the MCP actor explicitly (trigger keeps it via coalesce).
-    completed_by: status === "done" ? actor : null,
+    completed_by: completedById,
   };
   const { data, error } = await client.from("tasks").insert(row).select("*").single();
   if (error || !data) throw new ToolError(error?.message ?? "Could not create the task.");
@@ -446,6 +476,7 @@ export type UpdateTaskInput = {
   due_date?: string | null;
   estimated_minutes?: number | null;
   parent_task_id?: string | null;
+  completed_by?: string;
 };
 
 export async function updateTask(input: UpdateTaskInput) {
@@ -469,17 +500,20 @@ export async function updateTask(input: UpdateTaskInput) {
   if (input.status !== undefined) {
     patch.status = input.status;
     if (input.status !== "done") {
+      // Reopening clears the completer; no identity needed.
       patch.completed_at = null;
       patch.completed_by = null;
     } else {
-      const { data } = await client.from("tasks").select("completed_at, status").eq("id", input.task_id).maybeSingle();
+      const { data } = await client.from("tasks").select("completed_at, assignee_id").eq("id", input.task_id).maybeSingle();
+      // You may only complete a task assigned to you, and it's credited to you.
+      // Use the assignee this call lands on (if it's being changed in the same
+      // update), otherwise the task's current assignee.
+      const effectiveAssignee =
+        input.assignee !== undefined
+          ? (patch.assignee_id as string | null)
+          : ((data?.assignee_id as string | null) ?? null);
+      patch.completed_by = await resolveCompleter(client, effectiveAssignee, input.completed_by);
       patch.completed_at = (data?.completed_at as string | null) ?? new Date().toISOString();
-      // Service-role writes have no auth.uid(), so the DB trigger leaves
-      // completed_by null. Stamp the MCP actor, but only on the transition into
-      // done, so re-saving an already-done task keeps its original completer.
-      if ((data?.status as Status | undefined) !== "done") {
-        patch.completed_by = await resolveActor(client);
-      }
     }
   }
   if (Object.keys(patch).length === 0) throw new ToolError("No fields to update were provided.");
@@ -490,8 +524,8 @@ export async function updateTask(input: UpdateTaskInput) {
   return view;
 }
 
-export async function completeTask(taskId: string) {
-  return updateTask({ task_id: taskId, status: "done" });
+export async function completeTask(taskId: string, completedBy?: string) {
+  return updateTask({ task_id: taskId, status: "done", completed_by: completedBy });
 }
 
 export async function addComment(taskId: string, body: string) {
