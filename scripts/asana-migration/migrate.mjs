@@ -94,6 +94,7 @@ const saveCkpt = () => writeFileSync(CKPT, JSON.stringify(ckpt, null, 2));
 const report = {
   projects: 0, tasks: 0, subtasks: 0, comments: 0,
   attachments: 0, attachmentsSkipped: 0, bytes: 0,
+  withPriority: 0,          // tasks that got priority from a P1/P2/P3 tag (#4)
   withCompleter: 0,         // done tasks whose completer mapped to a member (#3)
   completerUnmapped: {},    // "name <email>" -> count (completer wasn't a member)
   unassigned: {},           // "Asana name <email>" -> count
@@ -153,7 +154,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- maps ----------
 let profileByEmail = new Map();      // email -> profile uuid
-let davidId = null, fallbackCommentAuthorId = null;
+let davidId = null, fallbackCommentAuthorId = null, kingsleyId = null;
 
 async function loadProfiles() {
   if (DRY_RUN && !supa) {
@@ -162,7 +163,7 @@ async function loadProfiles() {
       "amiekingsleysemenibika@gmail.com", "chrisb@ftlinvests.com", "davidigberichuks@gmail.com",
       "info@utahreia.org", "mirembenafiisa@gmail.com", "ngoniludziluba@gmail.com", "ucollins141@gmail.com",
     ]) profileByEmail.set(e, "dry-" + e);
-    davidId = "dry-david"; fallbackCommentAuthorId = "dry-info";
+    davidId = "dry-david"; fallbackCommentAuthorId = "dry-info"; kingsleyId = "dry-amiekingsleysemenibika@gmail.com";
     return;
   }
   const { data, error } = await supa.from("profiles").select("id, email");
@@ -170,35 +171,55 @@ async function loadProfiles() {
   for (const p of data) profileByEmail.set((p.email || "").toLowerCase(), p.id);
   davidId = profileByEmail.get("davidigberichuks@gmail.com") || null;
   fallbackCommentAuthorId = profileByEmail.get("info@utahreia.org") || davidId;
+  kingsleyId = profileByEmail.get("amiekingsleysemenibika@gmail.com") || null; // #15 target
   if (!davidId) die("David's profile (davidigberichuks@gmail.com) not found.");
+  if (!kingsleyId) console.log("   (warning: Kingsley's profile not found — Bernabe's tasks will come over unassigned)");
 }
 
 function mapAssignee(assignee) {
-  if (!assignee?.email) return null;
+  if (!assignee) return null;
+  if (isBernabe(assignee)) return kingsleyId || null; // #15 Bernabe -> Kingsley
+  if (!assignee.email) return null;
   const id = profileByEmail.get(assignee.email.toLowerCase());
   if (!id) bump(report.unassigned, `${assignee.name || "?"} <${assignee.email}>`);
   return id || null;
 }
+
+// #15 Bernabe isn't a Blueprint member, so anything he owned or completed in
+// Asana is attributed to Kingsley Semenibika instead of coming over unassigned.
+const isBernabe = (p) => !!p && (/bernabe/i.test(p.name || "") || /bernabe/i.test(p.email || ""));
 
 // #3 Completer: who marked the task done in Asana (completed_by). Mapped to a
 // member by email exactly like the assignee; if the completer isn't a member
 // (or Asana returns no email) we leave it null rather than mis-crediting.
 function mapCompleter(task) {
   if (!task.completed) return null;
-  const email = task.completed_by?.email?.toLowerCase();
+  const cb = task.completed_by;
+  if (isBernabe(cb)) { if (kingsleyId) report.withCompleter++; return kingsleyId || null; } // #15
+  const email = cb?.email?.toLowerCase();
   if (!email) {
-    if (task.completed_by?.name) bump(report.completerUnmapped, `${task.completed_by.name} <no email>`);
+    if (cb?.name) bump(report.completerUnmapped, `${cb.name} <no email>`);
     return null;
   }
   const id = profileByEmail.get(email);
-  if (!id) bump(report.completerUnmapped, `${task.completed_by?.name || "?"} <${email}>`);
+  if (!id) bump(report.completerUnmapped, `${cb?.name || "?"} <${email}>`);
   else report.withCompleter++;
   return id || null;
 }
 
-// #4 Priority is intentionally NOT imported: Utah REIA's Asana has no priority
-// data anywhere (confirmed by David, 2026-12-22), so there is nothing to map.
-// Imported tasks keep the default "medium"; priority is set in Blueprint.
+// #4 Priority from Asana tags (Asana has no priority field; the team tags tasks
+// P1/P2/P3). Chris's mapping: P1 Rock=high, P2 Scorecard=medium, P3 Later=low,
+// no P-tag=low. Applied on import; tasks created in Blueprint keep the app's
+// own default (medium).
+function priorityFromTags(task) {
+  for (const t of task.tags || []) {
+    const n = (t?.name || "").trim();
+    if (/^p1\b/i.test(n)) { report.withPriority++; return "high"; }
+    if (/^p2\b/i.test(n)) { report.withPriority++; return "medium"; }
+    if (/^p3\b/i.test(n)) { report.withPriority++; return "low"; }
+  }
+  return "low"; // no P-tag -> low (Chris)
+}
 
 // ---------- existing Blueprint projects (reuse, never duplicate) ----------
 const norm = (s) => (s || "").trim().toLowerCase();
@@ -282,7 +303,7 @@ async function upsertTask(task, projectUuid, parentUuid, projectArchived, sectio
     description: composeDescription(task, sectionName),
     assignee_id: assigneeId,
     project_id: projectUuid,
-    priority: "medium", // #4 n/a — no priority data in Asana; set in Blueprint
+    priority: priorityFromTags(task), // #4 from P1/P2/P3 tags (no tag -> low)
     status: task.completed ? "done" : "todo",
     due_date: task.due_on || (task.due_at ? task.due_at.slice(0, 10) : null),
     parent_task_id: parentUuid,
@@ -400,7 +421,7 @@ function sectionFor(task, projectGid) {
 }
 
 const TASK_FIELDS =
-  "name,notes,completed,completed_at,completed_by.name,completed_by.email,due_on,due_at,created_at,assignee.name,assignee.email,num_subtasks,memberships.project,memberships.section.name";
+  "name,notes,completed,completed_at,completed_by.name,completed_by.email,due_on,due_at,created_at,assignee.name,assignee.email,tags.name,num_subtasks,memberships.project,memberships.section.name";
 
 async function processTask(task, projectUuid, parentUuid, projectGid, projectArchived, isSub) {
   const taskUuid = await upsertTask(task, projectUuid, parentUuid, projectArchived, sectionFor(task, projectGid));
@@ -532,9 +553,8 @@ async function backfillExtras() {
   console.log(`\nbackfill done: ${n} tasks processed, ${failed} failed`);
 }
 
-// Gap-fill completed_at / completed_by onto existing tasks from Asana, without
-// reverting any Blueprint-side change. Keyed by asana_gid. (Priority is not
-// here: Asana has no priority data — see note above.)
+// Gap-fill completed_at / completed_by / priority onto existing tasks from
+// Asana, without reverting any Blueprint-side change. Keyed by asana_gid.
 async function backfillFields() {
   // This mode reads current Blueprint values even in --dry-run, so it needs the
   // service key regardless (unlike the Asana-only dry run).
@@ -544,7 +564,7 @@ async function backfillFields() {
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supa
       .from("tasks")
-      .select("id, asana_gid, status, completed_at, completed_by")
+      .select("id, asana_gid, status, priority, completed_at, completed_by")
       .not("asana_gid", "is", null)
       .order("id")
       .range(from, from + 999);
@@ -575,6 +595,12 @@ async function backfillFields() {
           const who = mapCompleter(a);
           if (who) patch.completed_by = who;
         }
+        // #4 priority from tags: fix only the un-curated import default (medium);
+        // a Blueprint-side high/low edit is kept. "no tag" resolves to low.
+        if (t.priority === "medium") {
+          const pr = priorityFromTags(a);
+          if (pr !== "medium") patch.priority = pr;
+        }
 
         if (Object.keys(patch).length > 0) {
           changed++;
@@ -595,7 +621,7 @@ async function backfillFields() {
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, todo.length) }, worker));
   if (!DRY_RUN) saveBf();
   console.log(`\nbackfill-fields done: ${n} tasks, ${changed} ${DRY_RUN ? "would change" : "changed"}, ${failed} failed`);
-  console.log(`  completer mapped: ${report.withCompleter}`);
+  console.log(`  completer mapped: ${report.withCompleter}   priority from tags: ${report.withPriority}`);
   const cu = Object.entries(report.completerUnmapped).sort((a, b) => b[1] - a[1]);
   if (cu.length) { console.log(`  completer not a member:`); for (const [who, c] of cu) console.log(`    ${c}  ${who}`); }
 }
@@ -606,7 +632,7 @@ async function main() {
   await loadProfiles();
 
   if (FIELDS_BACKFILL) {
-    console.log(`FIELDS BACKFILL mode (#2 completed_at, #3 completed_by) — gap-fill only, never reverts.\n`);
+    console.log(`FIELDS BACKFILL mode (#2 completed_at, #3 completed_by, #4 priority-from-tags) — gap-fill only, never reverts.\n`);
     await backfillFields();
     if (report.errors.length) {
       console.log(`\nERRORS (${report.errors.length}):`);
@@ -663,6 +689,7 @@ async function main() {
   console.log(`Comments:            ${report.comments}`);
   console.log(`Attachments copied:  ${report.attachments}  (${(report.bytes / 1048576).toFixed(1)} MB)`);
   console.log(`Attachments noted:   ${report.attachmentsSkipped}  (external or >25MB)`);
+  console.log(`Priority from tags:  ${report.withPriority}  (#4 — tasks tagged P1/P2/P3; untagged default to low)`);
   console.log(`Completer set (#3):  ${report.withCompleter}  (done tasks credited to a member)`);
   const cu = Object.entries(report.completerUnmapped).sort((a, b) => b[1] - a[1]);
   if (cu.length) {
