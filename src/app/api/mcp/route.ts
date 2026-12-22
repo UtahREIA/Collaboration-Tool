@@ -67,9 +67,10 @@ const baseHandler = createMcpHandler(
       {
         title: "List tasks",
         description:
-          "List tasks with optional filters. Filter by project (name or id), assignee (name, email, or id), status, priority, a due-date range, a completed-date range, or a title search. Set exclude_archived_projects to leave out tasks that belong to an archived project (default false — they are included). Returns up to `limit` tasks (default 50, max 200), newest first; page past 200 with `offset`. Each task includes assignee and assignee_email, completed_by and completed_by_email (who marked it done — email is present for tasks completed in the app; older or imported completions may have the name only), estimated_minutes, recurring and recurrence_rule (the repeat cadence, if any), and its asana_gid (if imported from Asana). Archived (trashed) tasks are always excluded.",
+          "List tasks with optional filters. Filter by project (name or id), section (name or id — scoped to the project when one is given, since section names repeat across projects), assignee (name, email, or id), status, priority, a due-date range, a completed-date range, or a title search. Set exclude_archived_projects to leave out tasks that belong to an archived project (default false — they are included). Returns up to `limit` tasks (default 50, max 200), newest first; page past 200 with `offset`. Each task includes assignee and assignee_email, project and section (the section within the project, if any), completed_by and completed_by_email (who marked it done — email is present for tasks completed in the app; older or imported completions may have the name only), estimated_minutes, recurring and recurrence_rule (the repeat cadence, if any), and its asana_gid (if imported from Asana). Archived (trashed) tasks are always excluded.",
         inputSchema: z.object({
           project: z.string().optional().describe("Project name or id"),
+          section: z.string().optional().describe("Section name or id (scoped to the project when project is also given)"),
           assignee: z.string().optional().describe("Assignee name, email, or id"),
           status: statusEnum.optional(),
           priority: priorityEnum.optional(),

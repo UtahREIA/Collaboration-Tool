@@ -21,6 +21,8 @@ const REPEAT_UNITS: { value: CustomUnit; label: string }[] = [
   { value: "month", label: "Months" },
 ];
 
+export type SectionOption = { id: string; name: string };
+
 type Props = {
   task?: Task; // present = edit mode
   people: PersonOption[];
@@ -28,12 +30,15 @@ type Props = {
   defaultAssigneeId: string;
   canDelete?: boolean;
   allLabels?: LabelOption[]; // create mode only: inline label picker
+  // Sections keyed by project id. The Section select shows the selected
+  // project's sections (none loaded for a project => no Section select).
+  sectionsByProject?: Record<string, SectionOption[]>;
   inModal?: boolean; // rendered inside the intercepting-route drawer
 };
 
 const field = "input mt-1";
 
-export default function TaskDialog({ task, people, projects, defaultAssigneeId, canDelete, allLabels, inModal }: Props) {
+export default function TaskDialog({ task, people, projects, defaultAssigneeId, canDelete, allLabels, sectionsByProject, inModal }: Props) {
   const router = useRouter();
 
   // Dismiss on Cancel: from the drawer, return to the page it opened over
@@ -54,6 +59,12 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId, 
   }
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  // Project + section are controlled so the Section select tracks the chosen
+  // project. section_id is preserved even when no Section select is shown
+  // (e.g. the project's sections weren't loaded), so editing never clears it.
+  const [projectId, setProjectId] = useState<string>(task?.project_id ?? "");
+  const [sectionId, setSectionId] = useState<string>(task?.section_id ?? "");
+  const sectionOptions = (sectionsByProject?.[projectId] ?? []);
   // Create-mode only: labels to link and subtasks to create with the new task.
   const [selectedLabels, setSelectedLabels] = useState<Set<string>>(new Set());
   const [subtasks, setSubtasks] = useState<string[]>([]);
@@ -113,11 +124,14 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId, 
       title,
       description: String(f.get("description") ?? ""),
       assignee_id: String(f.get("assignee_id")) || null,
-      project_id: String(f.get("project_id")) || null,
+      project_id: projectId || null,
       priority: f.get("priority") as Priority,
       status: f.get("status") as Status,
       due_date: String(f.get("due_date")) || null,
       estimated_minutes: f.get("estimated_minutes") ? Number(f.get("estimated_minutes")) : null,
+      // A section only belongs to its project; if no project is selected the
+      // task can't be in a section.
+      section_id: projectId ? (sectionId || null) : null,
     };
     if (task) {
       run(() => updateTask(task.id, input));
@@ -215,13 +229,32 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId, 
         </label>
         <label className="block text-sm font-medium">
           Project
-          <select name="project_id" defaultValue={task?.project_id ?? ""} className={field}>
+          <select
+            name="project_id"
+            value={projectId}
+            onChange={(e) => {
+              setProjectId(e.target.value);
+              setSectionId(""); // a section belongs to one project; reset on change
+            }}
+            className={field}
+          >
             <option value="">No project</option>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}
           </select>
         </label>
+        {sectionOptions.length > 0 && (
+          <label className="block text-sm font-medium">
+            Section
+            <select name="section_id" value={sectionId} onChange={(e) => setSectionId(e.target.value)} className={field}>
+              <option value="">No section</option>
+              {sectionOptions.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
+          </label>
+        )}
         {!task && allLabels && allLabels.length > 0 && (
           <div>
             <span className="block text-sm font-medium">Labels</span>

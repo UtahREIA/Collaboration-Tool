@@ -56,6 +56,47 @@ export async function setProjectActive(id: string, active: boolean): Promise<Act
   return { ok: true };
 }
 
+// Sections: named, ordered groupings inside a project. Create/rename/delete/
+// reorder are admin-or-owner only (enforced by the SECURITY DEFINER RPCs).
+// Deleting a section un-sections its tasks (FK set null), never deletes them.
+
+export async function createSection(projectId: string, name: string): Promise<ActionResult> {
+  const clean = (name ?? "").trim();
+  if (!clean) return { error: "Section name is required." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("create_section", { p_project: projectId, p_name: clean });
+  if (error) return { error: "Only an admin or the project owner can add sections." };
+  revalidatePath(`/projects/${projectId}`);
+  return { ok: true };
+}
+
+export async function renameSection(projectId: string, id: string, name: string): Promise<ActionResult> {
+  const clean = (name ?? "").trim();
+  if (!clean) return { error: "Section name is required." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("rename_section", { p_id: id, p_name: clean });
+  if (error) return { error: "Only an admin or the project owner can rename sections." };
+  revalidatePath(`/projects/${projectId}`);
+  return { ok: true };
+}
+
+export async function deleteSection(projectId: string, id: string): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_section", { p_id: id });
+  if (error) return { error: "Only an admin or the project owner can delete sections." };
+  revalidatePath(`/projects/${projectId}`);
+  return { ok: true };
+}
+
+// dir < 0 moves the section one slot earlier; dir >= 0 one slot later.
+export async function moveSection(projectId: string, id: string, dir: number): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("move_section", { p_id: id, p_dir: dir < 0 ? -1 : 1 });
+  if (error) return { error: "Only an admin or the project owner can reorder sections." };
+  revalidatePath(`/projects/${projectId}`);
+  return { ok: true };
+}
+
 export async function trashProject(id: string): Promise<ActionResult> {
   return rpcProject("trash_project", id);
 }

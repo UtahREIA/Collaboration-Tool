@@ -1,12 +1,13 @@
 import Link from "next/link";
 
-export type BoardGroup = "status" | "assignee";
+export type BoardGroup = "status" | "assignee" | "section";
 
 // Links that set ?view=board&group=, so the grouping is shareable and survives reload.
 export default function BoardGroupToggle({ basePath, group }: { basePath: string; group: BoardGroup }) {
   const items: { key: BoardGroup; label: string }[] = [
     { key: "status", label: "Status" },
     { key: "assignee", label: "Assignee" },
+    { key: "section", label: "Section" },
   ];
   return (
     <nav aria-label="Group board by" className="flex flex-wrap items-center gap-1">

@@ -99,6 +99,27 @@ async function resolveProject(client: Client, input: string): Promise<{ id: stri
   return { id: matches[0].id, label: matches[0].name };
 }
 
+// Resolve a section filter to the set of matching section ids. Accepts a
+// section id (UUID) or a name. Names aren't unique across projects, so when a
+// project id is given the match is scoped to that project; otherwise any
+// section with that name (in any project) matches. Returns [] when nothing
+// matches, so the caller can short-circuit to an empty result.
+async function resolveSectionIds(client: Client, input: string, projectId: string | null): Promise<string[]> {
+  const v = input.trim();
+  if (UUID_RE.test(v)) {
+    const { data } = await client.from("sections").select("id").eq("id", v).maybeSingle();
+    return data ? [data.id as string] : [];
+  }
+  let q = client.from("sections").select("id, name");
+  if (projectId) q = q.eq("project_id", projectId);
+  const { data, error } = await q;
+  if (error) throw error;
+  const lc = v.toLowerCase();
+  return ((data ?? []) as { id: string; name: string }[])
+    .filter((s) => (s.name ?? "").toLowerCase() === lc)
+    .map((s) => s.id);
+}
+
 // Validate a parent task id (UUID) for subtask creation. Rejects self-parenting
 // and archived parents. Accepts an id only — task titles are too ambiguous to resolve.
 async function resolveParentTask(client: Client, parentId: string, childId?: string): Promise<string> {
@@ -122,6 +143,7 @@ type TaskRow = {
   status: Status;
   due_date: string | null;
   estimated_minutes: number | null;
+  section_id: string | null;
   parent_task_id: string | null;
   created_by: string | null;
   created_at: string;
@@ -140,6 +162,7 @@ type TaskView = {
   assignee: string | null;
   assignee_email: string | null;
   project: string | null;
+  section: string | null;
   description: string | null;
   parent_task_id: string | null;
   recurring: boolean;
@@ -186,15 +209,18 @@ async function completedByMap(client: Client, rows: TaskRow[]): Promise<Map<stri
 async function hydrate(client: Client, rows: TaskRow[]): Promise<TaskView[]> {
   const personIds = [...new Set(rows.flatMap((t) => [t.assignee_id, t.completed_by].filter(Boolean) as string[]))];
   const projectIds = [...new Set(rows.map((t) => t.project_id).filter(Boolean) as string[])];
+  const sectionIds = [...new Set(rows.map((t) => t.section_id).filter(Boolean) as string[])];
   const taskIds = rows.map((t) => t.id);
-  const [peopleRes, projectsRes, recurrenceRes, completedBy] = await Promise.all([
+  const [peopleRes, projectsRes, sectionsRes, recurrenceRes, completedBy] = await Promise.all([
     personIds.length ? client.from("people").select("id, full_name, email").in("id", personIds) : Promise.resolve({ data: [], error: null }),
     projectIds.length ? client.from("projects").select("id, name").in("id", projectIds) : Promise.resolve({ data: [], error: null }),
+    sectionIds.length ? client.from("sections").select("id, name").in("id", sectionIds) : Promise.resolve({ data: [], error: null }),
     taskIds.length ? client.from("task_recurrence").select("task_id, rule").in("task_id", taskIds).neq("rule", "none") : Promise.resolve({ data: [], error: null }),
     completedByMap(client, rows),
   ]);
   if (peopleRes.error) throw peopleRes.error;
   if (projectsRes.error) throw projectsRes.error;
+  if (sectionsRes.error) throw sectionsRes.error;
   if (recurrenceRes.error) throw recurrenceRes.error;
   // A task is "recurring" if it has a task_recurrence row with a rule other than none.
   const ruleByTask = new Map((recurrenceRes.data as { task_id: string; rule: string }[] | null ?? []).map((r) => [r.task_id, r.rule]));
@@ -202,6 +228,7 @@ async function hydrate(client: Client, rows: TaskRow[]): Promise<TaskView[]> {
   const personName = new Map(people.map((p) => [p.id, p.full_name || p.email]));
   const personEmail = new Map(people.map((p) => [p.id, p.email]));
   const projectName = new Map((projectsRes.data as { id: string; name: string }[] | null ?? []).map((p) => [p.id, p.name]));
+  const sectionName = new Map((sectionsRes.data as { id: string; name: string }[] | null ?? []).map((s) => [s.id, s.name]));
   return rows.map((t) => {
     // Prefer the stamped column; fall back to the activity log for rows completed
     // before the column existed (name only — the log has no email).
@@ -216,6 +243,7 @@ async function hydrate(client: Client, rows: TaskRow[]): Promise<TaskView[]> {
       assignee: t.assignee_id ? personName.get(t.assignee_id) ?? "Unknown" : null,
       assignee_email: t.assignee_id ? personEmail.get(t.assignee_id) ?? null : null,
       project: t.project_id ? projectName.get(t.project_id) ?? "Unknown" : null,
+      section: t.section_id ? sectionName.get(t.section_id) ?? "Unknown" : null,
       description: t.description,
       parent_task_id: t.parent_task_id,
       recurring: ruleByTask.has(t.id),
@@ -263,6 +291,7 @@ export async function listProjects() {
 
 export type ListTasksInput = {
   project?: string;
+  section?: string;
   assignee?: string;
   status?: Status;
   priority?: Priority;
@@ -281,7 +310,13 @@ export async function listTasks(input: ListTasksInput) {
   const limit = Math.min(Math.max(input.limit ?? 50, 1), 200);
   const offset = Math.max(input.offset ?? 0, 0);
   let q = client.from("tasks").select("*").eq("archived", false);
-  if (input.project) q = q.eq("project_id", (await resolveProject(client, input.project)).id);
+  const projectId = input.project ? (await resolveProject(client, input.project)).id : null;
+  if (projectId) q = q.eq("project_id", projectId);
+  if (input.section) {
+    const sectionIds = await resolveSectionIds(client, input.section, projectId);
+    if (sectionIds.length === 0) return []; // no section matches -> no tasks
+    q = q.in("section_id", sectionIds);
+  }
   if (input.assignee) q = q.eq("assignee_id", (await resolvePerson(client, input.assignee)).id);
   if (input.status) q = q.eq("status", input.status);
   if (input.priority) q = q.eq("priority", input.priority);
