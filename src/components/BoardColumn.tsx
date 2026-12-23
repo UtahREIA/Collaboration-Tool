@@ -22,11 +22,17 @@ type Props = {
   starredIds?: Set<string>;
 };
 
+// A click anywhere on a card opens the task — except on its own controls
+// (checkbox, star, the status select, the title link, labels). Those handle
+// their own clicks, so we bail when the click originated inside one.
+const INTERACTIVE = "a, button, select, input, label, [role='menuitem']";
+
 export default function BoardColumn({ columnLabel, tasks, assignees, labelsByTask, starredIds }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const headingId = `col-${useId()}`;
+  const todayISO = new Date().toISOString().slice(0, 10);
 
   function move(id: string, next: Status, was: Status) {
     setError(null);
@@ -44,43 +50,66 @@ export default function BoardColumn({ columnLabel, tasks, assignees, labelsByTas
     });
   }
 
+  function openTask(e: React.MouseEvent, id: string) {
+    if ((e.target as HTMLElement).closest(INTERACTIVE)) return;
+    router.push(`/my-tasks/${id}`);
+  }
+
   return (
     <section aria-labelledby={headingId} className="flex max-h-full w-[17rem] shrink-0 flex-col rounded-lg border border-stone-200 bg-stone-100 p-3 dark:border-stone-700 dark:bg-stone-900/50">
       <h2 id={headingId} className="shrink-0 font-semibold">{columnLabel}</h2>
       {error && <p role="alert" className="shrink-0 text-sm text-red-700 dark:text-red-400">{error}</p>}
       <ul className="mt-2 min-h-0 space-y-2 overflow-y-auto">
-        {tasks.map((t) => (
-          <li key={t.id} className="card p-2 transition-shadow hover:shadow-md">
-            <div className="flex items-center gap-1.5">
-              <TaskCheckbox taskId={t.id} status={t.status} size={16} />
-              <TaskStar taskId={t.id} starred={!!starredIds?.has(t.id)} size={14} />
-              <Link href={`/my-tasks/${t.id}`} className="link font-medium">{t.title}</Link>
-            </div>
-            <div className="mt-1 empty:hidden"><LabelChips labels={labelsByTask?.[t.id]} /></div>
-            <div className="mt-1 flex items-center gap-2 text-sm text-stone-600 dark:text-stone-300">
-              <PriorityBadge priority={t.priority} />
-              {t.assignee_id ? (
-                <span className="flex items-center gap-1">
-                  <Avatar url={assignees[t.assignee_id]?.avatar_url} name={assignees[t.assignee_id]?.name} size={20} />
-                  {assignees[t.assignee_id]?.name ?? "Unknown"}
-                </span>
-              ) : (
-                <span>Unassigned</span>
-              )}
-            </div>
-            <select
-              aria-label={`Move ${t.title}`}
-              value={t.status}
-              disabled={pending}
-              onChange={(e) => move(t.id, e.target.value as Status, t.status)}
-              className="input mt-1 !w-auto !px-1 !py-0.5 text-xs"
+        {tasks.map((t) => {
+          const overdue = !!t.due_date && t.status !== "done" && t.due_date < todayISO;
+          return (
+            <li
+              key={t.id}
+              onClick={(e) => openTask(e, t.id)}
+              className="card cursor-pointer p-2 transition-shadow hover:shadow-md"
             >
-              {STATUS_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
-              ))}
-            </select>
-          </li>
-        ))}
+              <div className="flex items-center gap-1.5">
+                <TaskCheckbox taskId={t.id} status={t.status} size={16} />
+                <TaskStar taskId={t.id} starred={!!starredIds?.has(t.id)} size={14} />
+                <Link href={`/my-tasks/${t.id}`} className="link font-medium">{t.title}</Link>
+              </div>
+              <div className="mt-1 empty:hidden"><LabelChips labels={labelsByTask?.[t.id]} /></div>
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-stone-600 dark:text-stone-300">
+                <PriorityBadge priority={t.priority} />
+                {t.assignee_id ? (
+                  <span className="flex items-center gap-1">
+                    <Avatar url={assignees[t.assignee_id]?.avatar_url} name={assignees[t.assignee_id]?.name} size={20} />
+                    {assignees[t.assignee_id]?.name ?? "Unknown"}
+                  </span>
+                ) : (
+                  <span>Unassigned</span>
+                )}
+                {t.due_date && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs ${
+                      overdue
+                        ? "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300"
+                        : "bg-stone-200/70 text-stone-600 dark:bg-stone-800 dark:text-stone-300"
+                    }`}
+                  >
+                    Due {t.due_date}
+                  </span>
+                )}
+              </div>
+              <select
+                aria-label={`Move ${t.title}`}
+                value={t.status}
+                disabled={pending}
+                onChange={(e) => move(t.id, e.target.value as Status, t.status)}
+                className="input mt-1 !w-auto !px-1 !py-0.5 text-xs"
+              >
+                {STATUS_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
