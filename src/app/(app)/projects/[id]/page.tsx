@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { currentProfile } from "@/lib/auth";
 import AddProjectTask from "@/components/AddProjectTask";
+import AddBoardColumn from "@/components/AddBoardColumn";
 import BoardColumn from "@/components/BoardColumn";
 import BoardGroupToggle from "@/components/BoardGroupToggle";
 import { STATUS_OPTIONS } from "@/lib/status";
@@ -157,6 +158,7 @@ export default async function ProjectPage({
               starredIds={starredIds}
             />
             ))}
+            {group === "section" && canDelete && <AddBoardColumn projectId={id} />}
           </div>
         </>
       ) : (
