@@ -12,6 +12,7 @@ import Avatar from "./Avatar";
 import LabelChips from "./LabelChips";
 import TaskCheckbox from "./TaskCheckbox";
 import TaskStar from "./TaskStar";
+import TaskContextMenu, { type MenuPerson } from "./TaskContextMenu";
 import type { Label } from "@/lib/taskLabels";
 
 type Props = {
@@ -20,6 +21,8 @@ type Props = {
   assignees: Record<string, { name: string; avatar_url: string | null }>;
   labelsByTask?: Record<string, Label[]>;
   starredIds?: Set<string>;
+  // All selectable people, for the right-click menu's assignee picker.
+  people?: MenuPerson[];
 };
 
 // A click anywhere on a card opens the task — except on its own controls
@@ -27,12 +30,14 @@ type Props = {
 // their own clicks, so we bail when the click originated inside one.
 const INTERACTIVE = "a, button, select, input, label, [role='menuitem']";
 
-export default function BoardColumn({ columnLabel, tasks, assignees, labelsByTask, starredIds }: Props) {
+export default function BoardColumn({ columnLabel, tasks, assignees, labelsByTask, starredIds, people }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ taskId: string; x: number; y: number } | null>(null);
   const headingId = `col-${useId()}`;
   const todayISO = new Date().toISOString().slice(0, 10);
+  const menuTask = menu ? tasks.find((t) => t.id === menu.taskId) : undefined;
 
   function move(id: string, next: Status, was: Status) {
     setError(null);
@@ -66,6 +71,10 @@ export default function BoardColumn({ columnLabel, tasks, assignees, labelsByTas
             <li
               key={t.id}
               onClick={(e) => openTask(e, t.id)}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                setMenu({ taskId: t.id, x: e.clientX, y: e.clientY });
+              }}
               className="card cursor-pointer p-2 transition-shadow hover:shadow-md"
             >
               <div className="flex items-center gap-1.5">
@@ -111,6 +120,14 @@ export default function BoardColumn({ columnLabel, tasks, assignees, labelsByTas
           );
         })}
       </ul>
+      {menu && menuTask && (
+        <TaskContextMenu
+          task={menuTask}
+          people={people ?? []}
+          at={{ x: menu.x, y: menu.y }}
+          onClose={() => setMenu(null)}
+        />
+      )}
     </section>
   );
 }

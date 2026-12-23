@@ -59,6 +59,8 @@ export default async function ProjectPage({
   const assignees: Record<string, { name: string; avatar_url: string | null }> = Object.fromEntries(
     (peopleRes.data ?? []).map((p) => [p.id, { name: p.full_name || p.email, avatar_url: p.avatar_url }]),
   );
+  // Flat list for the board card right-click menu's assignee picker.
+  const people = (peopleRes.data ?? []).map((p) => ({ id: p.id as string, name: (p.full_name || p.email) as string }));
   const labelsByTask = await loadLabelsByTask(supabase, tasks.map((t) => t.id));
   const { data: sectionRows } = await supabase
     .from("sections")
@@ -156,6 +158,7 @@ export default async function ProjectPage({
               assignees={assignees}
               labelsByTask={labelsByTask}
               starredIds={starredIds}
+              people={people}
             />
             ))}
             {group === "section" && canDelete && <AddBoardColumn projectId={id} />}
