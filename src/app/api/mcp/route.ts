@@ -191,6 +191,13 @@ const baseHandler = createMcpHandler(
   },
   {
     serverInfo: { name: "utah-reia-task-manager", version: "1.0.0" },
+    // Reject subscriptions/listen without opening an SSE stream. This server is
+    // request/response only (it pushes no notifications), but MCP clients
+    // otherwise open a long-lived subscription stream. On serverless that stream
+    // is killed at maxDuration (60s), the client reconnects, and it loops
+    // forever — spamming "Task timed out after 60 seconds" and burning a
+    // function slot every minute. 0 stops the loop; tool calls are unaffected.
+    maxSubscriptions: 0,
   },
 );
 
