@@ -26,8 +26,8 @@ const CALM_MS = 1600;
 const MAX_CONCURRENT = 6;
 
 // Plenty of confetti — this is meant to feel over-the-top.
-const NORMAL_PIECES = 46;
-const GOLD_PIECES = 90;
+const NORMAL_PIECES = 100;
+const GOLD_PIECES = 180;
 
 export default function Celebration() {
   const [bursts, setBursts] = useState<Burst[]>([]);
