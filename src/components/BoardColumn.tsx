@@ -12,7 +12,7 @@ import Avatar from "./Avatar";
 import LabelChips from "./LabelChips";
 import TaskCheckbox from "./TaskCheckbox";
 import TaskStar from "./TaskStar";
-import TaskContextMenu, { type MenuPerson } from "./TaskContextMenu";
+import TaskContextMenu, { type MenuPerson, type MenuProject } from "./TaskContextMenu";
 import type { Label } from "@/lib/taskLabels";
 
 type Props = {
@@ -23,6 +23,8 @@ type Props = {
   starredIds?: Set<string>;
   // All selectable people, for the right-click menu's assignee picker.
   people?: MenuPerson[];
+  // All projects a task can be moved to, for the right-click menu's project picker.
+  projects?: MenuProject[];
 };
 
 // A click anywhere on a card opens the task — except on its own controls
@@ -30,7 +32,7 @@ type Props = {
 // their own clicks, so we bail when the click originated inside one.
 const INTERACTIVE = "a, button, select, input, label, [role='menuitem']";
 
-export default function BoardColumn({ columnLabel, tasks, assignees, labelsByTask, starredIds, people }: Props) {
+export default function BoardColumn({ columnLabel, tasks, assignees, labelsByTask, starredIds, people, projects }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -124,6 +126,7 @@ export default function BoardColumn({ columnLabel, tasks, assignees, labelsByTas
         <TaskContextMenu
           task={menuTask}
           people={people ?? []}
+          projects={projects ?? []}
           at={{ x: menu.x, y: menu.y }}
           onClose={() => setMenu(null)}
         />

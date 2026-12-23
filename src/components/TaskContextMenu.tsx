@@ -9,6 +9,7 @@ import { PRIORITIES } from "@/lib/priority";
 import type { Priority, Status, Task } from "@/lib/types";
 
 export type MenuPerson = { id: string; name: string };
+export type MenuProject = { id: string; name: string };
 
 const MENU_W = 240;
 const PRIORITY_LABEL: Record<Priority, string> = { high: "High", medium: "Medium", low: "Low" };
@@ -20,11 +21,13 @@ const PRIORITY_LABEL: Record<Priority, string> = { high: "High", medium: "Medium
 export default function TaskContextMenu({
   task,
   people,
+  projects,
   at,
   onClose,
 }: {
   task: Task;
   people: MenuPerson[];
+  projects?: MenuProject[];
   at: { x: number; y: number };
   onClose: () => void;
 }) {
@@ -156,6 +159,31 @@ export default function TaskContextMenu({
           ))}
         </select>
       </div>
+
+      {projects && projects.length > 0 && (
+        <>
+          <div className={section}>Project</div>
+          <div className="px-3 py-1">
+            <select
+              aria-label="Project"
+              disabled={pending}
+              value={task.project_id ?? ""}
+              onChange={(e) => {
+                const next = e.target.value || null;
+                if (next === (task.project_id ?? null)) return onClose();
+                // Sections belong to a project, so clear the section when the
+                // task moves — the old section no longer applies.
+                run(() => updateTask(task.id, { project_id: next, section_id: null }));
+              }}
+              className="input w-full !py-1 text-sm"
+            >
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+          </div>
+        </>
+      )}
 
       <div className={section}>Due date</div>
       <div className="flex items-center gap-2 px-3 py-1">
