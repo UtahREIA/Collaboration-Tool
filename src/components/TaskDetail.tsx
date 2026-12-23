@@ -24,7 +24,13 @@ type CommentRow = {
   author: { full_name: string | null; email: string; avatar_url: string | null } | null;
 };
 
+// task.id is a uuid column; a non-uuid id (e.g. the "new" sub-path) makes
+// Postgres reject the lookup with 22P02 and 500 the route. Treat anything
+// that isn't a uuid as a missing task so it renders a clean 404 instead.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export default async function TaskDetail({ id, inModal }: { id: string; inModal?: boolean }) {
+  if (!UUID_RE.test(id)) notFound();
   const supabase = await createClient();
 
   // profile and the task row gate everything else — fetch them together.
