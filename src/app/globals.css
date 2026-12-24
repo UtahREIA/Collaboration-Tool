@@ -3,6 +3,17 @@
 @tailwind utilities;
 
 @layer base {
+  /* Tell the browser which theme native controls should match. Without this,
+     dark mode renders <input type="date"> (its placeholder text and calendar
+     icon), native selects and scrollbars in light-mode colors — dark-on-dark,
+     so date fields look like blank boxes. */
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+
   /* Editorial display serif for headings; a classic, timeless feel. */
   h1,
   h2,
