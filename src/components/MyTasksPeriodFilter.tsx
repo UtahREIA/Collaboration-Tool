@@ -33,9 +33,15 @@ export default function MyTasksPeriodFilter({ preset, from, to }: { preset: stri
           </button>
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <input type="date" className="input" aria-label="From date" value={f} onChange={(e) => setF(e.target.value)} />
-        <input type="date" className="input" aria-label="To date" value={t} onChange={(e) => setT(e.target.value)} />
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex flex-col gap-1 text-xs font-medium text-stone-500 dark:text-stone-400">
+          From
+          <input type="date" className="input" aria-label="From date" value={f} onChange={(e) => setF(e.target.value)} />
+        </label>
+        <label className="flex flex-col gap-1 text-xs font-medium text-stone-500 dark:text-stone-400">
+          To
+          <input type="date" className="input" aria-label="To date" value={t} onChange={(e) => setT(e.target.value)} />
+        </label>
         <button
           type="button"
           className={`btn-secondary${preset === "custom" ? " ring-2 ring-amber-400" : ""}`}
