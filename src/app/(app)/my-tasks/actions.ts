@@ -295,11 +295,16 @@ async function notifyMentions(
 
 async function write(id: string, patch: Record<string, unknown>): Promise<ActionResult> {
   const supabase = await createClient();
-  const { data, error } = await supabase.from("tasks").update(patch).eq("id", id).select("id");
+  const { data, error } = await supabase.from("tasks").update(patch).eq("id", id).select("id, project_id");
   if (error) return { error: error.message };
   // RLS filtering a row out returns success with zero rows; surface it.
   if (!data || data.length === 0) return { error: NOT_PERMITTED };
   revalidatePath("/my-tasks");
+  // Completing a recurring task fires a DB trigger that spawns the next open
+  // instance onto the project board, so refresh that board too — otherwise the
+  // new copy lands in the database but the board doesn't repaint to show it.
+  const projectId = (data[0] as { project_id: string | null }).project_id;
+  if (projectId) revalidatePath(`/projects/${projectId}`);
   return { ok: true };
 }
 
