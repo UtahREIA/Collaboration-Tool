@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { setStatus, updateTask, trashTask } from "@/app/(app)/my-tasks/actions";
+import { setStatus, updateTask, trashTask, duplicateTask } from "@/app/(app)/my-tasks/actions";
 import { celebrate } from "@/lib/celebrate";
 import { STATUS_OPTIONS } from "@/lib/status";
 import { PRIORITIES } from "@/lib/priority";
@@ -204,6 +204,15 @@ export default function TaskContextMenu({
 
       <div className="my-1 border-t border-stone-200 dark:border-stone-700" />
 
+      <button
+        type="button"
+        role="menuitem"
+        className={item}
+        disabled={pending}
+        onClick={() => run(() => duplicateTask(task.id))}
+      >
+        Duplicate
+      </button>
       <button
         type="button"
         role="menuitem"
