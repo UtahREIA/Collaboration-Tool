@@ -112,6 +112,64 @@ export async function createTask(input: TaskInput, extras?: CreateExtras): Promi
   return { ok: true, id: newId };
 }
 
+// Duplicate an existing task into a fresh open copy, like Asana's "Duplicate".
+// The copy keeps the original's project, section, parent, assignee, priority,
+// due date, estimate and description, and carries over its labels. It is always
+// created as a new todo (never done) owned by the current user, and it does NOT
+// copy recurrence or subtasks — a clone is a one-off, so a repeat rule on the
+// original would otherwise spawn a second active series. Returns the new id.
+export async function duplicateTask(id: string): Promise<CreateResult> {
+  if (!UUID_RE.test(id)) return { error: NOT_PERMITTED };
+  const supabase = await createClient();
+  const profile = await currentProfile(supabase);
+  if (!profile) return { error: "You are signed out. Please sign in again." };
+  // RLS scopes this read to tasks the user may see; a filtered-out row returns null.
+  const { data: src, error: readError } = await supabase
+    .from("tasks")
+    .select(
+      "title, description, assignee_id, project_id, priority, due_date, estimated_minutes, section_id, parent_task_id",
+    )
+    .eq("id", id)
+    .maybeSingle();
+  if (readError) return { error: readError.message };
+  if (!src) return { error: NOT_PERMITTED };
+
+  const { data: created, error } = await supabase
+    .from("tasks")
+    .insert({
+      title: `${src.title} (copy)`,
+      description: src.description ?? null,
+      assignee_id: src.assignee_id ?? null,
+      project_id: src.project_id ?? null,
+      priority: src.priority ?? "medium",
+      status: "todo",
+      completed_at: null,
+      due_date: src.due_date ?? null,
+      estimated_minutes: src.estimated_minutes ?? null,
+      section_id: src.section_id ?? null,
+      created_by: profile.id,
+      parent_task_id: src.parent_task_id ?? null,
+    })
+    .select("id")
+    .single();
+  if (error || !created) return { error: error?.message ?? "Could not duplicate the task." };
+  const newId = created.id as string;
+
+  // Best-effort: labels carry over, but a failure here must not fail the copy —
+  // the task already exists and the user can adjust labels on its page.
+  const { data: labels } = await supabase.from("task_labels").select("label_id").eq("task_id", id);
+  if (labels && labels.length > 0) {
+    await supabase
+      .from("task_labels")
+      .insert(labels.map((l) => ({ task_id: newId, label_id: (l as { label_id: string }).label_id })));
+  }
+
+  revalidatePath("/my-tasks");
+  if (src.project_id) revalidatePath(`/projects/${src.project_id}`);
+  if (src.parent_task_id) revalidatePath(`/my-tasks/${src.parent_task_id}`);
+  return { ok: true, id: newId };
+}
+
 export async function updateTask(id: string, patch: TaskPatch): Promise<ActionResult> {
   const supabase = await createClient();
   const next: Record<string, unknown> = {};
