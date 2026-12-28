@@ -3,7 +3,7 @@ import { priorityRank } from "@/lib/priority";
 
 export type QuickKey = "incomplete" | "completed" | "mine" | "due_this_week" | "due_next_week";
 export type SortKey = "due" | "assignee" | "created" | "created_by" | "completed" | "alpha" | "priority";
-export type ListParams = { quick: Set<QuickKey>; sort: SortKey };
+export type ListParams = { quick: Set<QuickKey>; sort: SortKey; q: string };
 
 const SORT_KEYS: readonly SortKey[] = ["due", "assignee", "created", "created_by", "completed", "alpha", "priority"];
 // created (created_at ascending) matches the DB order, so the no-param view is unchanged.
@@ -21,7 +21,9 @@ export function parseListParams(sp: Record<string, string | string[] | undefined
   }
   const rawSort = Array.isArray(sp.sort) ? sp.sort[0] : sp.sort;
   const sort = SORT_KEYS.includes(rawSort as SortKey) ? (rawSort as SortKey) : DEFAULT_SORT;
-  return { quick, sort };
+  const rawQ = Array.isArray(sp.q) ? sp.q[0] : sp.q;
+  const q = (rawQ ?? "").trim();
+  return { quick, sort, q };
 }
 
 // yyyy-mm-dd + n days, using UTC date math so DST never shifts the result.
@@ -70,7 +72,9 @@ export function applyListView(
   const w1 = addDays(ctx.today, 7);
   const w2 = addDays(ctx.today, 14);
   const q = params.quick;
+  const needle = params.q.toLowerCase();
   const filtered = tasks.filter((t) => {
+    if (needle && !t.title.toLowerCase().includes(needle)) return false;
     if (q.has("incomplete") && t.status === "done") return false;
     if (q.has("completed") && t.status !== "done") return false;
     if (q.has("mine") && t.assignee_id !== ctx.meId) return false;

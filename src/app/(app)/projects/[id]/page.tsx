@@ -15,6 +15,7 @@ import TaskRow from "@/components/TaskRow";
 import ViewToggle from "@/components/ViewToggle";
 import ListFilter from "@/components/ListFilter";
 import SortMenu from "@/components/SortMenu";
+import ProjectSearch from "@/components/ProjectSearch";
 import { applyListView, parseListParams } from "@/lib/listView";
 import { loadLabelsByTask } from "@/lib/taskLabels";
 import type { Project, Section, Task } from "@/lib/types";
@@ -24,7 +25,7 @@ export default async function ProjectPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ view?: string; group?: string; quick?: string | string[]; sort?: string }>;
+  searchParams: Promise<{ view?: string; group?: string; quick?: string | string[]; sort?: string; q?: string | string[] }>;
 }) {
   const { id } = await params;
   const sp = await searchParams;
@@ -153,7 +154,10 @@ export default async function ProjectPage({
       {view === "board" ? (
         <>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <ListFilter basePath={basePath} active={[...listParams.quick]} />
+            <div className="flex flex-wrap items-center gap-3">
+              <ProjectSearch basePath={basePath} />
+              <ListFilter basePath={basePath} active={[...listParams.quick]} />
+            </div>
             <SortMenu basePath={basePath} current={listParams.sort} />
           </div>
           <div className="mt-4 flex h-[calc(100dvh-15rem)] items-start gap-3 overflow-x-auto overflow-y-hidden pb-2 md:gap-4">
@@ -175,7 +179,10 @@ export default async function ProjectPage({
       ) : (
         <>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <ListFilter basePath={basePath} active={[...listParams.quick]} />
+            <div className="flex flex-wrap items-center gap-3">
+              <ProjectSearch basePath={basePath} />
+              <ListFilter basePath={basePath} active={[...listParams.quick]} />
+            </div>
             <SortMenu basePath={basePath} current={listParams.sort} />
           </div>
           {viewTasks.length === 0 ? (
