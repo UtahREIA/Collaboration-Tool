@@ -13,8 +13,9 @@ function t(id: string, over: Partial<Task> = {}): Task {
     ...over,
   } as Task;
 }
-const params = (...q: QuickKey[]): ListParams => ({ quick: new Set(q), sort: "created" });
-const sorted = (sort: SortKey): ListParams => ({ quick: new Set(), sort });
+const params = (...q: QuickKey[]): ListParams => ({ quick: new Set(q), sort: "created", q: "" });
+const sorted = (sort: SortKey): ListParams => ({ quick: new Set(), sort, q: "" });
+const search = (q: string, ...quick: QuickKey[]): ListParams => ({ quick: new Set(quick), sort: "created", q });
 const ids = (ts: Task[]) => ts.map((x) => x.id);
 const ctx = { meId: me, today };
 
@@ -25,6 +26,8 @@ describe("parseListParams", () => {
     expect(parseListParams({}).sort).toBe("created");
     expect(parseListParams({ sort: "alpha" }).sort).toBe("alpha");
     expect(parseListParams({ sort: "bogus" }).sort).toBe("created");
+    expect(parseListParams({ q: "  Call Volume  " }).q).toBe("Call Volume");
+    expect(parseListParams({}).q).toBe("");
   });
 });
 
@@ -51,6 +54,15 @@ describe("applyListView", () => {
   it("combined chips intersect", () => {
     expect(ids(applyListView(tasks, params("mine", "due_this_week"), ctx))).toEqual(["b"]);
     expect(applyListView(tasks, params("incomplete", "completed"), ctx)).toEqual([]);
+  });
+  it("q filters by title substring, case-insensitive", () => {
+    const ts = [t("1", { title: "Outbound Call Volume" }), t("2", { title: "Blog post" }), t("3", { title: "call notes" })];
+    expect(ids(applyListView(ts, search("call"), ctx))).toEqual(["1", "3"]);
+    expect(ids(applyListView(ts, search("xyz"), ctx))).toEqual([]);
+  });
+  it("q combines with quick chips", () => {
+    const ts = [t("1", { title: "Call A", status: "done" }), t("2", { title: "Call B", status: "todo" })];
+    expect(ids(applyListView(ts, search("call", "incomplete"), ctx))).toEqual(["2"]);
   });
 });
 
