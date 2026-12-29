@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { setStatus, updateTask, trashTask, duplicateTask } from "@/app/(app)/my-tasks/actions";
+import { setStatus, updateTask, trashTask, cloneTask } from "@/app/(app)/my-tasks/actions";
 import { celebrate } from "@/lib/celebrate";
 import { STATUS_OPTIONS } from "@/lib/status";
 import { PRIORITIES } from "@/lib/priority";
@@ -209,9 +209,9 @@ export default function TaskContextMenu({
         role="menuitem"
         className={item}
         disabled={pending}
-        onClick={() => run(() => duplicateTask(task.id))}
+        onClick={() => run(() => cloneTask(task.id))}
       >
-        Duplicate
+        Clone
       </button>
       <button
         type="button"
