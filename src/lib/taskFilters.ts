@@ -11,7 +11,8 @@ export function parseTaskFilters(sp: Record<string, string | string[] | undefine
     q: s("q").slice(0, 100),
     status: pick("status", (v) => STATUS.has(v)),
     priority: pick("priority", (v) => PRIORITY.has(v)),
-    assignee: pick("assignee", (v) => UUID.test(v)),
+    // "none" is a sentinel for the Unassigned filter (assignee_id IS NULL).
+    assignee: pick("assignee", (v) => v === "none" || UUID.test(v)),
     project: pick("project", (v) => UUID.test(v)),
     label: pick("label", (v) => UUID.test(v)),
   };

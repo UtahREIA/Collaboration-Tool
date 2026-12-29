@@ -21,7 +21,8 @@ export default async function SearchPage({
   if (f.q) query = query.ilike("title", `%${f.q}%`);
   if (f.status) query = query.eq("status", f.status);
   if (f.priority) query = query.eq("priority", f.priority);
-  if (f.assignee) query = query.eq("assignee_id", f.assignee);
+  if (f.assignee === "none") query = query.is("assignee_id", null);
+  else if (f.assignee) query = query.eq("assignee_id", f.assignee);
   if (f.project) query = query.eq("project_id", f.project);
   if (f.label) {
     const { data: tl } = await supabase.from("task_labels").select("task_id").eq("label_id", f.label);
