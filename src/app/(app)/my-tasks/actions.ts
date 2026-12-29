@@ -257,6 +257,7 @@ async function rpcTask(fn: "trash_task" | "restore_task" | "destroy_task", id: s
 }
 
 export type BulkDestroyResult = { ok: true; deleted: number } | { error: string };
+export type BulkRestoreResult = { ok: true; restored: number } | { error: string };
 
 // Permanently delete many trashed tasks at once (Trash "Delete selected forever").
 // Loops the per-id permission-checked RPC so each deletion is still authorized
@@ -274,6 +275,23 @@ export async function destroyTasks(ids: string[]): Promise<BulkDestroyResult> {
   revalidatePath("/trash");
   if (deleted === 0) return { error: "Couldn't permanently delete the selected tasks." };
   return { ok: true, deleted };
+}
+
+// Restore many trashed tasks at once (Trash "Restore selected"). Loops the
+// per-id permission-checked RPC so each restore is still authorized individually.
+export async function restoreTasks(ids: string[]): Promise<BulkRestoreResult> {
+  const unique = Array.from(new Set((ids ?? []).filter((id) => UUID_RE.test(id)))).slice(0, 500);
+  if (unique.length === 0) return { error: "Nothing selected." };
+  const supabase = await createClient();
+  let restored = 0;
+  for (const id of unique) {
+    const { error } = await supabase.rpc("restore_task", { p_id: id });
+    if (!error) restored++;
+  }
+  revalidatePath("/my-tasks");
+  revalidatePath("/trash");
+  if (restored === 0) return { error: "Couldn't restore the selected tasks." };
+  return { ok: true, restored };
 }
 
 export async function addComment(taskId: string, body: string): Promise<ActionResult> {
