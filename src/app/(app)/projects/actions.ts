@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { currentProfile } from "@/lib/auth";
-import type { ActionResult, BulkDestroyResult } from "@/app/(app)/my-tasks/actions";
+import type { ActionResult, BulkDestroyResult, CreateResult } from "@/app/(app)/my-tasks/actions";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -19,6 +19,49 @@ export async function createProject(input: { name: string; description?: string 
   if (error) return { error: error.message };
   revalidatePath("/projects");
   return { ok: true };
+}
+
+// Clone a project as a reusable template: a new project (owned by the caller)
+// with the same description and the same section structure, but NO tasks. The
+// caller owns the new project, so the create_section RPC authorizes them to add
+// its sections. Sections are copied in their saved order; create_section assigns
+// each the next position, so the order is preserved. Returns the new id so the
+// caller can open it. Best-effort on sections: a section that fails to copy is
+// skipped rather than aborting the whole clone (the new project still exists).
+export async function duplicateProject(id: string): Promise<CreateResult> {
+  if (!UUID_RE.test(id)) return { error: "Project not found or you don't have permission to copy it." };
+  const supabase = await createClient();
+  const profile = await currentProfile(supabase);
+  if (!profile) return { error: "You are signed out. Please sign in again." };
+
+  const { data: src, error: readError } = await supabase
+    .from("projects")
+    .select("name, description")
+    .eq("id", id)
+    .maybeSingle();
+  if (readError) return { error: readError.message };
+  if (!src) return { error: "Project not found or you don't have permission to copy it." };
+
+  const { data: created, error } = await supabase
+    .from("projects")
+    .insert({ name: `${src.name} (copy)`, description: src.description ?? null, owner_id: profile.id })
+    .select("id")
+    .single();
+  if (error || !created) return { error: error?.message ?? "Could not duplicate the project." };
+  const newId = created.id as string;
+
+  const { data: sections } = await supabase
+    .from("sections")
+    .select("name")
+    .eq("project_id", id)
+    .order("position");
+  for (const s of sections ?? []) {
+    await supabase.rpc("create_section", { p_project: newId, p_name: (s as { name: string }).name });
+  }
+
+  revalidatePath("/projects");
+  revalidatePath("/", "layout"); // refresh the sidebar's project list
+  return { ok: true, id: newId };
 }
 
 // Team-wide star: admins only. A starred project is starred for EVERYONE.

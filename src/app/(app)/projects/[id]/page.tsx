@@ -10,6 +10,7 @@ import { STATUS_OPTIONS } from "@/lib/status";
 import ProjectDangerZone from "@/components/ProjectDangerZone";
 import ProjectStarPin from "@/components/ProjectStarPin";
 import ArchiveProjectButton from "@/components/ArchiveProjectButton";
+import DuplicateProjectButton from "@/components/DuplicateProjectButton";
 import SectionsManager from "@/components/SectionsManager";
 import TaskRow from "@/components/TaskRow";
 import ViewToggle from "@/components/ViewToggle";
@@ -144,6 +145,7 @@ export default async function ProjectPage({
             pinned={!!(project as Project).pinned}
             isAdmin={profile.role === "admin"}
           />
+          <DuplicateProjectButton projectId={(project as Project).id} />
           {canDelete && <ArchiveProjectButton projectId={(project as Project).id} active={(project as Project).active} />}
           {view === "board" && <BoardGroupToggle basePath={basePath} group={group} />}
           <ViewToggle basePath={basePath} view={view} />
