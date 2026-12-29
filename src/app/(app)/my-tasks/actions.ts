@@ -112,13 +112,13 @@ export async function createTask(input: TaskInput, extras?: CreateExtras): Promi
   return { ok: true, id: newId };
 }
 
-// Duplicate an existing task into a fresh open copy, like Asana's "Duplicate".
+// Clone an existing task into a fresh open copy, like Asana's "Duplicate".
 // The copy keeps the original's project, section, parent, assignee, priority,
 // due date, estimate and description, and carries over its labels. It is always
 // created as a new todo (never done) owned by the current user, and it does NOT
 // copy recurrence or subtasks — a clone is a one-off, so a repeat rule on the
 // original would otherwise spawn a second active series. Returns the new id.
-export async function duplicateTask(id: string): Promise<CreateResult> {
+export async function cloneTask(id: string): Promise<CreateResult> {
   if (!UUID_RE.test(id)) return { error: NOT_PERMITTED };
   const supabase = await createClient();
   const profile = await currentProfile(supabase);
