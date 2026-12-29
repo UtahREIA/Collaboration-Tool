@@ -256,6 +256,26 @@ async function rpcTask(fn: "trash_task" | "restore_task" | "destroy_task", id: s
   return { ok: true };
 }
 
+export type BulkDestroyResult = { ok: true; deleted: number } | { error: string };
+
+// Permanently delete many trashed tasks at once (Trash "Delete selected forever").
+// Loops the per-id permission-checked RPC so each deletion is still authorized
+// individually; revalidates once at the end. Caps the batch to keep it bounded.
+export async function destroyTasks(ids: string[]): Promise<BulkDestroyResult> {
+  const unique = Array.from(new Set((ids ?? []).filter((id) => UUID_RE.test(id)))).slice(0, 500);
+  if (unique.length === 0) return { error: "Nothing selected." };
+  const supabase = await createClient();
+  let deleted = 0;
+  for (const id of unique) {
+    const { error } = await supabase.rpc("destroy_task", { p_id: id });
+    if (!error) deleted++;
+  }
+  revalidatePath("/my-tasks");
+  revalidatePath("/trash");
+  if (deleted === 0) return { error: "Couldn't permanently delete the selected tasks." };
+  return { ok: true, deleted };
+}
+
 export async function addComment(taskId: string, body: string): Promise<ActionResult> {
   const text = (body ?? "").trim();
   if (!text) return { error: "Comment can't be empty." };
