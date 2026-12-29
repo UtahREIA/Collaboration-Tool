@@ -1,7 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { currentProfile } from "@/lib/auth";
-import { daysUntilPurge } from "@/lib/trash";
-import TrashControls from "@/components/TrashControls";
+import TrashList from "@/components/TrashList";
 
 type Row = { id: string; label: string; archived_at: string | null };
 
@@ -9,21 +8,7 @@ function Section({ title, kind, rows }: { title: string; kind: "task" | "project
   return (
     <section className="mt-6">
       <h2 className="text-lg font-semibold">{title}</h2>
-      {rows.length === 0 ? (
-        <p className="card mt-2 p-4 text-sm opacity-70">Trash is empty.</p>
-      ) : (
-        <ul className="mt-2 flex flex-col gap-2">
-          {rows.map((r) => (
-            <li key={r.id} className="card flex flex-wrap items-center justify-between gap-3 p-3">
-              <div>
-                <div className="font-medium">{r.label}</div>
-                <div className="text-xs opacity-70">deletes in {daysUntilPurge(r.archived_at)}d</div>
-              </div>
-              <TrashControls kind={kind} id={r.id} />
-            </li>
-          ))}
-        </ul>
-      )}
+      <TrashList kind={kind} rows={rows} />
     </section>
   );
 }

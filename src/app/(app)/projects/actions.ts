@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { currentProfile } from "@/lib/auth";
-import type { ActionResult } from "@/app/(app)/my-tasks/actions";
+import type { ActionResult, BulkDestroyResult } from "@/app/(app)/my-tasks/actions";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function createProject(input: { name: string; description?: string | null }): Promise<ActionResult> {
   const name = (input.name ?? "").trim();
@@ -107,6 +109,24 @@ export async function restoreProject(id: string): Promise<ActionResult> {
 
 export async function destroyProject(id: string): Promise<ActionResult> {
   return rpcProject("destroy_project", id);
+}
+
+// Permanently delete many trashed projects at once (Trash "Delete selected forever").
+// Loops the per-id permission-checked RPC so each deletion is still authorized
+// individually; revalidates once at the end. Caps the batch to keep it bounded.
+export async function destroyProjects(ids: string[]): Promise<BulkDestroyResult> {
+  const unique = Array.from(new Set((ids ?? []).filter((id) => UUID_RE.test(id)))).slice(0, 500);
+  if (unique.length === 0) return { error: "Nothing selected." };
+  const supabase = await createClient();
+  let deleted = 0;
+  for (const id of unique) {
+    const { error } = await supabase.rpc("destroy_project", { p_id: id });
+    if (!error) deleted++;
+  }
+  revalidatePath("/projects");
+  revalidatePath("/trash");
+  if (deleted === 0) return { error: "Couldn't permanently delete the selected projects." };
+  return { ok: true, deleted };
 }
 
 // Permission-checked SECURITY DEFINER RPCs; called with the user-session client so auth.uid() is set.
