@@ -4,14 +4,15 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { daysUntilPurge } from "@/lib/trash";
 import TrashControls from "@/components/TrashControls";
-import { destroyTasks } from "@/app/(app)/my-tasks/actions";
-import { destroyProjects } from "@/app/(app)/projects/actions";
+import { destroyTasks, restoreTasks } from "@/app/(app)/my-tasks/actions";
+import { destroyProjects, restoreProjects } from "@/app/(app)/projects/actions";
 
 type Row = { id: string; label: string; archived_at: string | null };
 
-// Trash list with multi-select: a Select all checkbox and a "Delete N forever"
-// button that permanently removes everything selected in one confirm. Per-row
-// Restore / Delete forever stay for single items.
+// Trash list with multi-select: a Select all checkbox, a "Restore N" button
+// that brings everything selected back, and a "Delete N forever" button that
+// permanently removes them in one confirm. Per-row Restore / Delete forever
+// stay for single items.
 export default function TrashList({ kind, rows }: { kind: "task" | "project"; rows: Row[] }) {
   const router = useRouter();
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -36,6 +37,24 @@ export default function TrashList({ kind, rows }: { kind: "task" | "project"; ro
 
   function toggleAll() {
     setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.id)));
+  }
+
+  function restoreSelected() {
+    const ids = rows.map((r) => r.id).filter((id) => selected.has(id));
+    if (ids.length === 0) return;
+    setErr(null);
+    start(async () => {
+      try {
+        const res = kind === "task" ? await restoreTasks(ids) : await restoreProjects(ids);
+        if ("error" in res) setErr(res.error);
+        else {
+          setSelected(new Set());
+          router.refresh();
+        }
+      } catch (e) {
+        setErr(e instanceof Error ? e.message : "Something went wrong");
+      }
+    });
   }
 
   function deleteSelected() {
@@ -71,6 +90,14 @@ export default function TrashList({ kind, rows }: { kind: "task" | "project"; ro
           />
           Select all
         </label>
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={pending || selected.size === 0}
+          onClick={restoreSelected}
+        >
+          Restore{selected.size > 0 ? ` ${selected.size}` : ""}
+        </button>
         <button
           type="button"
           className="inline-flex items-center justify-center rounded-lg bg-red-600 px-3 py-1.5 text-sm

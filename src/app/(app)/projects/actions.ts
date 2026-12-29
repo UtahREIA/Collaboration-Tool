@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { currentProfile } from "@/lib/auth";
-import type { ActionResult, BulkDestroyResult, CreateResult } from "@/app/(app)/my-tasks/actions";
+import type { ActionResult, BulkDestroyResult, BulkRestoreResult, CreateResult } from "@/app/(app)/my-tasks/actions";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -183,6 +183,24 @@ export async function destroyProjects(ids: string[]): Promise<BulkDestroyResult>
   revalidatePath("/trash");
   if (deleted === 0) return { error: "Couldn't permanently delete the selected projects." };
   return { ok: true, deleted };
+}
+
+// Restore many trashed projects at once (Trash "Restore selected"). Loops the
+// per-id permission-checked RPC so each restore is still authorized individually.
+export async function restoreProjects(ids: string[]): Promise<BulkRestoreResult> {
+  const unique = Array.from(new Set((ids ?? []).filter((id) => UUID_RE.test(id)))).slice(0, 500);
+  if (unique.length === 0) return { error: "Nothing selected." };
+  const supabase = await createClient();
+  let restored = 0;
+  for (const id of unique) {
+    const { error } = await supabase.rpc("restore_project", { p_id: id });
+    if (!error) restored++;
+  }
+  revalidatePath("/projects");
+  revalidatePath("/trash");
+  revalidatePath("/", "layout"); // restored projects return to the sidebar
+  if (restored === 0) return { error: "Couldn't restore the selected projects." };
+  return { ok: true, restored };
 }
 
 // Permission-checked SECURITY DEFINER RPCs; called with the user-session client so auth.uid() is set.
