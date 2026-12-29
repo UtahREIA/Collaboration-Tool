@@ -73,7 +73,10 @@ export default function TrashList({ kind, rows }: { kind: "task" | "project"; ro
         </label>
         <button
           type="button"
-          className="btn-secondary text-red-600 disabled:opacity-50 dark:text-red-400"
+          className="inline-flex items-center justify-center rounded-lg bg-red-600 px-3 py-1.5 text-sm
+                     font-medium text-white transition-colors hover:bg-red-700
+                     focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2
+                     disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-red-500 dark:focus-visible:ring-offset-stone-900"
           disabled={pending || selected.size === 0}
           onClick={deleteSelected}
         >
