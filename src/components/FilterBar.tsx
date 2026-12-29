@@ -73,6 +73,7 @@ export default function FilterBar({
         Assignee
         <select className="input" value={assignee} onChange={(e) => setAssignee(e.target.value)}>
           <option value="">All</option>
+          <option value="none">Unassigned</option>
           {people.map((p) => (
             <option key={p.id} value={p.id}>{p.full_name || p.email}</option>
           ))}

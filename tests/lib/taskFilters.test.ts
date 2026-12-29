@@ -22,6 +22,11 @@ describe("parseTaskFilters", () => {
     expect(f.assignee).toBe(ID);
     expect(f.project).toBe(ID);
   });
+  it("accepts the 'none' sentinel for an unassigned filter", () => {
+    expect(parseTaskFilters({ assignee: "none" }).assignee).toBe("none");
+    // but only for assignee — project has no unassigned filter
+    expect(parseTaskFilters({ project: "none" }).project).toBe("");
+  });
   it("caps q at 100 chars", () => {
     expect(parseTaskFilters({ q: "a".repeat(250) }).q).toHaveLength(100);
   });
