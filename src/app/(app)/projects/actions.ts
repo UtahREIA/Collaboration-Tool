@@ -21,6 +21,19 @@ export async function createProject(input: { name: string; description?: string 
   return { ok: true };
 }
 
+// Rename a project. Admin-or-owner only, enforced by the rename_project RPC.
+export async function renameProject(id: string, name: string): Promise<ActionResult> {
+  const clean = (name ?? "").trim();
+  if (!clean) return { error: "Project name is required." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("rename_project", { p_id: id, p_name: clean });
+  if (error) return { error: "Only an admin or the project owner can rename this project." };
+  revalidatePath("/projects");
+  revalidatePath(`/projects/${id}`);
+  revalidatePath("/", "layout"); // the sidebar lists project names
+  return { ok: true };
+}
+
 // Clone a project as a reusable template: a new project (owned by the caller)
 // with the same description and the same section structure, but NO tasks. The
 // caller owns the new project, so the create_section RPC authorizes them to add
@@ -28,7 +41,7 @@ export async function createProject(input: { name: string; description?: string 
 // each the next position, so the order is preserved. Returns the new id so the
 // caller can open it. Best-effort on sections: a section that fails to copy is
 // skipped rather than aborting the whole clone (the new project still exists).
-export async function duplicateProject(id: string): Promise<CreateResult> {
+export async function cloneProject(id: string): Promise<CreateResult> {
   if (!UUID_RE.test(id)) return { error: "Project not found or you don't have permission to copy it." };
   const supabase = await createClient();
   const profile = await currentProfile(supabase);
@@ -47,7 +60,7 @@ export async function duplicateProject(id: string): Promise<CreateResult> {
     .insert({ name: `${src.name} (copy)`, description: src.description ?? null, owner_id: profile.id })
     .select("id")
     .single();
-  if (error || !created) return { error: error?.message ?? "Could not duplicate the project." };
+  if (error || !created) return { error: error?.message ?? "Could not clone the project." };
   const newId = created.id as string;
 
   const { data: sections } = await supabase
