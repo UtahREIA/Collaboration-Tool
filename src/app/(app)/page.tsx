@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { AlertCircle, CalendarClock, CalendarDays, Inbox, CheckCircle2 } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { currentProfile } from "@/lib/auth";
 import Greeting from "@/components/Greeting";
 import TaskRow from "@/components/TaskRow";
+import DashboardStatCards, { type Bucket, type StatTask } from "@/components/DashboardStatCards";
 import { loadLabelsByTask } from "@/lib/taskLabels";
 import { bucketTasks, firstName, type TaskLite } from "@/lib/dashboard";
 import type { Task } from "@/lib/types";
@@ -34,11 +35,31 @@ export default async function HomePage() {
 
   const labelsByTask = await loadLabelsByTask(supabase, list.map((t) => t.id));
 
-  const stats = [
-    { label: "Overdue", count: b.overdue.length, alert: b.overdue.length > 0, Icon: AlertCircle },
-    { label: "Due today", count: b.today.length, alert: false, Icon: CalendarClock },
-    { label: "Upcoming", count: b.upcoming.length, alert: false, Icon: CalendarDays },
-    { label: "No date", count: b.noDate.length, alert: false, Icon: Inbox },
+  // Project names for the stat-card drawers (one lookup over the tasks' projects).
+  const projectIds = [...new Set(tasks.map((t) => t.project_id).filter((id): id is string => !!id))];
+  const { data: projectRows } = projectIds.length
+    ? await supabase.from("projects").select("id, name").in("id", projectIds)
+    : { data: [] as { id: string; name: string }[] };
+  const projectName = new Map((projectRows ?? []).map((p) => [p.id as string, p.name as string]));
+
+  const toStat = (arr: TaskLite[]): StatTask[] =>
+    arr
+      .map((tl) => byId.get(tl.id))
+      .filter((t): t is Task => !!t)
+      .map((t) => ({
+        id: t.id,
+        title: t.title,
+        due_date: t.due_date,
+        status: t.status,
+        priority: t.priority,
+        project: t.project_id ? projectName.get(t.project_id) ?? null : null,
+      }));
+
+  const buckets: Bucket[] = [
+    { key: "overdue", tasks: toStat([...b.overdue].sort(byDue)) },
+    { key: "today", tasks: toStat([...b.today].sort(byDue)) },
+    { key: "upcoming", tasks: toStat([...b.upcoming].sort(byDue)) },
+    { key: "noDate", tasks: toStat(b.noDate) },
   ];
 
   return (
@@ -52,15 +73,7 @@ export default async function HomePage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {stats.map(({ label, count, alert, Icon }) => (
-          <div key={label} className="card p-4">
-            <Icon size={20} className={alert ? "text-red-600 dark:text-red-400" : "text-amber-600 dark:text-amber-400"} />
-            <div className={`mt-2 text-2xl font-semibold ${alert ? "text-red-600 dark:text-red-400" : ""}`}>{count}</div>
-            <div className="text-sm text-stone-600 dark:text-stone-300">{label}</div>
-          </div>
-        ))}
-      </div>
+      <DashboardStatCards buckets={buckets} />
 
       <section>
         <div className="flex items-center justify-between">
