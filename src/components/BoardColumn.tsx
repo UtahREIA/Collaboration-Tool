@@ -13,6 +13,7 @@ import LabelChips from "./LabelChips";
 import TaskCheckbox from "./TaskCheckbox";
 import TaskStar from "./TaskStar";
 import TaskContextMenu, { type MenuPerson, type MenuProject } from "./TaskContextMenu";
+import CloneTaskDialog from "./CloneTaskDialog";
 import type { Label } from "@/lib/taskLabels";
 
 type Props = {
@@ -37,6 +38,9 @@ export default function BoardColumn({ columnLabel, tasks, assignees, labelsByTas
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ taskId: string; x: number; y: number } | null>(null);
+  // Clone lives above the menu: picking "Clone…" closes the menu and opens this
+  // dialog, which must outlive the (now-unmounted) menu.
+  const [clone, setClone] = useState<{ id: string; title: string } | null>(null);
   const headingId = `col-${useId()}`;
   const todayISO = new Date().toISOString().slice(0, 10);
   const menuTask = menu ? tasks.find((t) => t.id === menu.taskId) : undefined;
@@ -129,7 +133,11 @@ export default function BoardColumn({ columnLabel, tasks, assignees, labelsByTas
           projects={projects ?? []}
           at={{ x: menu.x, y: menu.y }}
           onClose={() => setMenu(null)}
+          onClone={() => setClone({ id: menuTask.id, title: menuTask.title })}
         />
+      )}
+      {clone && (
+        <CloneTaskDialog taskId={clone.id} taskTitle={clone.title} onClose={() => setClone(null)} />
       )}
     </section>
   );
