@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { cloneTask, CLONE_DEFAULTS, type CloneOptions } from "@/app/(app)/my-tasks/actions";
+import { cloneTask } from "@/app/(app)/my-tasks/actions";
+import { CLONE_DEFAULTS, type CloneOptions } from "@/lib/clone";
 
 // Asana-style "Duplicate task" dialog: an editable name plus a checklist of
 // what to carry over. Opens controlled (rendered = open); the caller owns the
