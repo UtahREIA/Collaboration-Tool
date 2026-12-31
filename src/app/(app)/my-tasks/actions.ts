@@ -8,6 +8,7 @@ import type { Priority, Status } from "@/lib/types";
 import { sendMail } from "@/lib/email";
 import { parseMentions, type MentionablePerson } from "@/lib/mentions";
 import { sanitizeWeekdays, RULES, type Rule, type CustomUnit } from "@/lib/recurrence";
+import { CLONE_DEFAULTS, type CloneOptions } from "@/lib/clone";
 
 // Expected failures are RETURNED (thrown messages are replaced by a digest in production builds).
 export type ActionResult = { ok: true } | { error: string };
@@ -113,38 +114,12 @@ export async function createTask(input: TaskInput, extras?: CreateExtras): Promi
   return { ok: true, id: newId };
 }
 
-// Which parts of a task a clone carries over. The new task's name is always set
-// (defaulting to "<title> (copy)"); every other piece is opt-in, mirroring
-// Asana's "Duplicate task" dialog. Priority, estimate and status are not toggles:
-// the copy always keeps priority/estimate and is always created as a fresh todo.
-// Recurrence and comments are never copied — a clone is a one-off, so a repeat
-// rule would otherwise spawn a second active series.
-export type CloneOptions = {
-  name: string;
-  description: boolean;
-  assignee: boolean;
-  subtasks: boolean;
-  attachments: boolean;
-  tags: boolean;
-  project: boolean;
-  dueDate: boolean;
-  dependencies: boolean;
-  parent: boolean;
-};
-
-// Defaults match Asana's dialog: description, subtasks, attachments, tags,
-// project and parent on; assignee, due date and dependencies off.
-export const CLONE_DEFAULTS: Omit<CloneOptions, "name"> = {
-  description: true,
-  assignee: false,
-  subtasks: true,
-  attachments: true,
-  tags: true,
-  project: true,
-  dueDate: false,
-  dependencies: false,
-  parent: true,
-};
+// CloneOptions / CLONE_DEFAULTS live in @/lib/clone: a "use server" file may
+// only export async functions, so they can't be declared here. Which parts of a
+// task a clone carries over mirrors Asana's "Duplicate task" dialog. Priority,
+// estimate and status are not toggles: the copy always keeps priority/estimate
+// and is always a fresh todo. Recurrence and comments are never copied — a clone
+// is a one-off, so a repeat rule would otherwise spawn a second active series.
 
 // Clone an existing task into a fresh open copy, like Asana's "Duplicate". The
 // caller chooses what carries over via CloneOptions; anything omitted falls back
