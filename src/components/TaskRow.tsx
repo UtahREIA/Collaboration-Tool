@@ -7,6 +7,7 @@ import TaskCheckbox from "./TaskCheckbox";
 import TaskStar from "./TaskStar";
 import LabelChips from "./LabelChips";
 import CopyLinkButton from "./CopyLinkButton";
+import CloneTaskButton from "./CloneTaskButton";
 import type { Label } from "@/lib/taskLabels";
 
 const STATUS_LABEL: Record<Status, string> = { todo: "To do", in_progress: "In progress", done: "Done" };
@@ -60,6 +61,7 @@ export default function TaskRow({ task, assignees, labels, starred }: { task: Ta
           {task.due_date ? `Due ${task.due_date}` : "No due date"}
         </span>
         <span className="text-sm text-stone-600 dark:text-stone-300 sm:w-24">{STATUS_LABEL[task.status]}</span>
+        <CloneTaskButton taskId={task.id} taskTitle={task.title} />
         <CopyLinkButton taskId={task.id} />
       </div>
     </li>

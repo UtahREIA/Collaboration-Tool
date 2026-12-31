@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { currentProfile } from "@/lib/auth";
 import type { Priority, Status } from "@/lib/types";
 import { sendMail } from "@/lib/email";
@@ -112,14 +113,48 @@ export async function createTask(input: TaskInput, extras?: CreateExtras): Promi
   return { ok: true, id: newId };
 }
 
-// Clone an existing task into a fresh open copy, like Asana's "Duplicate".
-// The copy keeps the original's project, section, parent, assignee, priority,
-// due date, estimate and description, and carries over its labels. It is always
-// created as a new todo (never done) owned by the current user, and it does NOT
-// copy recurrence or subtasks — a clone is a one-off, so a repeat rule on the
-// original would otherwise spawn a second active series. Returns the new id.
-export async function cloneTask(id: string): Promise<CreateResult> {
+// Which parts of a task a clone carries over. The new task's name is always set
+// (defaulting to "<title> (copy)"); every other piece is opt-in, mirroring
+// Asana's "Duplicate task" dialog. Priority, estimate and status are not toggles:
+// the copy always keeps priority/estimate and is always created as a fresh todo.
+// Recurrence and comments are never copied — a clone is a one-off, so a repeat
+// rule would otherwise spawn a second active series.
+export type CloneOptions = {
+  name: string;
+  description: boolean;
+  assignee: boolean;
+  subtasks: boolean;
+  attachments: boolean;
+  tags: boolean;
+  project: boolean;
+  dueDate: boolean;
+  dependencies: boolean;
+  parent: boolean;
+};
+
+// Defaults match Asana's dialog: description, subtasks, attachments, tags,
+// project and parent on; assignee, due date and dependencies off.
+export const CLONE_DEFAULTS: Omit<CloneOptions, "name"> = {
+  description: true,
+  assignee: false,
+  subtasks: true,
+  attachments: true,
+  tags: true,
+  project: true,
+  dueDate: false,
+  dependencies: false,
+  parent: true,
+};
+
+// Clone an existing task into a fresh open copy, like Asana's "Duplicate". The
+// caller chooses what carries over via CloneOptions; anything omitted falls back
+// to CLONE_DEFAULTS. The copy is always a new todo (never done) owned by the
+// current user. Everything after the core insert is best-effort: the task
+// already exists, so a failure enriching it must not fail the clone. Returns the
+// new id.
+export async function cloneTask(id: string, options?: Partial<CloneOptions>): Promise<CreateResult> {
   if (!UUID_RE.test(id)) return { error: NOT_PERMITTED };
+  const opts = { ...CLONE_DEFAULTS, ...options };
   const supabase = await createClient();
   const profile = await currentProfile(supabase);
   if (!profile) return { error: "You are signed out. Please sign in again." };
@@ -134,40 +169,137 @@ export async function cloneTask(id: string): Promise<CreateResult> {
   if (readError) return { error: readError.message };
   if (!src) return { error: NOT_PERMITTED };
 
+  // A section only belongs to its project, so it travels with the project toggle.
+  const keepProject = opts.project;
   const { data: created, error } = await supabase
     .from("tasks")
     .insert({
-      title: `${src.title} (copy)`,
-      description: src.description ?? null,
-      assignee_id: src.assignee_id ?? null,
-      project_id: src.project_id ?? null,
+      title: cleanTitle(options?.name) ?? `${src.title} (copy)`,
+      description: opts.description ? (src.description ?? null) : null,
+      assignee_id: opts.assignee ? (src.assignee_id ?? null) : null,
+      project_id: keepProject ? (src.project_id ?? null) : null,
       priority: src.priority ?? "medium",
       status: "todo",
       completed_at: null,
-      due_date: src.due_date ?? null,
+      due_date: opts.dueDate ? (src.due_date ?? null) : null,
       estimated_minutes: src.estimated_minutes ?? null,
-      section_id: src.section_id ?? null,
+      section_id: keepProject ? (src.section_id ?? null) : null,
       created_by: profile.id,
-      parent_task_id: src.parent_task_id ?? null,
+      parent_task_id: opts.parent ? (src.parent_task_id ?? null) : null,
     })
     .select("id")
     .single();
   if (error || !created) return { error: error?.message ?? "Could not duplicate the task." };
   const newId = created.id as string;
+  const newProjectId = keepProject ? (src.project_id ?? null) : null;
 
-  // Best-effort: labels carry over, but a failure here must not fail the copy —
-  // the task already exists and the user can adjust labels on its page.
-  const { data: labels } = await supabase.from("task_labels").select("label_id").eq("task_id", id);
+  if (opts.tags) await cloneLabels(supabase, id, newId);
+  if (opts.subtasks) await cloneSubtasks(supabase, id, newId, newProjectId, profile.id, opts);
+  if (opts.attachments) await cloneAttachments(supabase, id, newId, profile.id);
+  if (opts.dependencies) await cloneDependencies(supabase, id, newId);
+
+  revalidatePath("/my-tasks");
+  if (src.project_id && keepProject) revalidatePath(`/projects/${src.project_id}`);
+  if (opts.parent && src.parent_task_id) revalidatePath(`/my-tasks/${src.parent_task_id}`);
+  return { ok: true, id: newId };
+}
+
+type Db = Awaited<ReturnType<typeof createClient>>;
+
+// Copy the task's tag (label) links onto the new task. Best-effort.
+async function cloneLabels(supabase: Db, srcId: string, newId: string): Promise<void> {
+  const { data: labels } = await supabase.from("task_labels").select("label_id").eq("task_id", srcId);
   if (labels && labels.length > 0) {
     await supabase
       .from("task_labels")
       .insert(labels.map((l) => ({ task_id: newId, label_id: (l as { label_id: string }).label_id })));
   }
+}
 
-  revalidatePath("/my-tasks");
-  if (src.project_id) revalidatePath(`/projects/${src.project_id}`);
-  if (src.parent_task_id) revalidatePath(`/my-tasks/${src.parent_task_id}`);
-  return { ok: true, id: newId };
+// Copy direct children (one level deep) as fresh todos under the new task. Child
+// assignee and due date follow the same toggles as the parent. Best-effort.
+async function cloneSubtasks(
+  supabase: Db,
+  srcId: string,
+  newId: string,
+  newProjectId: string | null,
+  profileId: string,
+  opts: Omit<CloneOptions, "name">,
+): Promise<void> {
+  const { data: kids } = await supabase
+    .from("tasks")
+    .select("title, description, assignee_id, priority, due_date, estimated_minutes")
+    .eq("parent_task_id", srcId)
+    .eq("archived", false)
+    .order("created_at", { ascending: true });
+  if (!kids || kids.length === 0) return;
+  await supabase.from("tasks").insert(
+    kids.map((k) => ({
+      title: k.title,
+      description: opts.description ? (k.description ?? null) : null,
+      assignee_id: opts.assignee ? (k.assignee_id ?? null) : null,
+      project_id: newProjectId,
+      priority: k.priority ?? "medium",
+      status: "todo",
+      completed_at: null,
+      due_date: opts.dueDate ? (k.due_date ?? null) : null,
+      estimated_minutes: k.estimated_minutes ?? null,
+      created_by: profileId,
+      parent_task_id: newId,
+    })),
+  );
+}
+
+// Deep-copy each attachment's file: download from storage under the old task's
+// path, re-upload under the new task's path, then record the row. Per-file
+// best-effort so one unreadable file doesn't sink the rest.
+async function cloneAttachments(supabase: Db, srcId: string, newId: string, profileId: string): Promise<void> {
+  const { data: atts } = await supabase
+    .from("task_attachments")
+    .select("path, filename, size_bytes, content_type")
+    .eq("task_id", srcId);
+  if (!atts || atts.length === 0) return;
+  const admin = createAdminClient();
+  for (const a of atts) {
+    const att = a as { path: string; filename: string; size_bytes: number | null; content_type: string | null };
+    try {
+      const { data: blob, error: dlError } = await admin.storage.from("attachments").download(att.path);
+      if (dlError || !blob) continue;
+      const safe = att.filename.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-80);
+      const newPath = `${newId}/${crypto.randomUUID()}-${safe}`;
+      const { error: upError } = await admin.storage
+        .from("attachments")
+        .upload(newPath, blob, { contentType: att.content_type ?? undefined });
+      if (upError) continue;
+      await supabase.from("task_attachments").insert({
+        task_id: newId,
+        uploaded_by: profileId,
+        path: newPath,
+        filename: att.filename,
+        size_bytes: att.size_bytes,
+        content_type: att.content_type,
+      });
+    } catch {
+      // ignore this file; the clone keeps the others
+    }
+  }
+}
+
+// Recreate the task's dependency edges on the clone: what it waits on, and what
+// waits on it. Duplicate-key collisions are ignored. Best-effort.
+async function cloneDependencies(supabase: Db, srcId: string, newId: string): Promise<void> {
+  const [blockedBy, blocking] = await Promise.all([
+    supabase.from("task_dependencies").select("depends_on_task_id").eq("task_id", srcId),
+    supabase.from("task_dependencies").select("task_id").eq("depends_on_task_id", srcId),
+  ]);
+  const rows: { task_id: string; depends_on_task_id: string }[] = [];
+  for (const r of blockedBy.data ?? []) {
+    rows.push({ task_id: newId, depends_on_task_id: (r as { depends_on_task_id: string }).depends_on_task_id });
+  }
+  for (const r of blocking.data ?? []) {
+    rows.push({ task_id: (r as { task_id: string }).task_id, depends_on_task_id: newId });
+  }
+  if (rows.length > 0) await supabase.from("task_dependencies").insert(rows);
 }
 
 export async function updateTask(id: string, patch: TaskPatch): Promise<ActionResult> {

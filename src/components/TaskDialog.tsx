@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createTask, setStatus, trashTask, updateTask } from "@/app/(app)/my-tasks/actions";
 import type { ActionResult } from "@/app/(app)/my-tasks/actions";
 import CopyLinkButton from "@/components/CopyLinkButton";
+import CloneTaskButton from "@/components/CloneTaskButton";
 import { celebrate } from "@/lib/celebrate";
 import type { Priority, Status, Task } from "@/lib/types";
 import { RULES, sanitizeWeekdays, type CustomUnit, type Rule } from "@/lib/recurrence";
@@ -411,6 +412,7 @@ export default function TaskDialog({ task, people, projects, defaultAssigneeId, 
               >
                 Mark done
               </button>
+              <CloneTaskButton taskId={task.id} taskTitle={task.title} variant="button" />
               {canDelete && (
                 <button
                   type="button"
